@@ -9,3 +9,4 @@ rootProject.name = "streaming"
 include("libs:serialization")
 include("libs:connectors")
 include("jobs:bronze-behavior")
+include("jobs:silver-behavior")

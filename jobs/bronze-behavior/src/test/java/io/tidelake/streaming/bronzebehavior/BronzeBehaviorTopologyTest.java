@@ -6,6 +6,7 @@ import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import io.tidelake.streaming.bronzebehavior.function.DecodeFunction;
 import io.tidelake.streaming.bronzebehavior.function.RawMessage;
 import io.tidelake.streaming.bronzebehavior.rule.BronzeSchema;
+import io.tidelake.streaming.connectors.CollectingDlqSink;
 import io.tidelake.streaming.connectors.IcebergTables;
 import io.tidelake.streaming.serialization.ConfluentWire;
 import io.tidelake.streaming.serialization.ContractFixtures;
@@ -76,7 +77,7 @@ class BronzeBehaviorTopologyTest {
 
   /** 메시지 값의 바이트를 Kafka에서 온 것처럼 넣고 토폴로지 전체를 돌린다. */
   private Table runRaw(List<byte[]> values) throws Exception {
-    CollectingSink.clear();
+    CollectingDlqSink.clear();
     Table table;
     try (HadoopCatalog catalog =
         new HadoopCatalog(new Configuration(), warehouse.toUri().toString())) {
@@ -103,7 +104,7 @@ class BronzeBehaviorTopologyTest {
             FlinkSchemaUtil.convert(tableSchema),
             new DecodeFunction.Route(TOPIC, DLQ_TOPIC, BronzeBehaviorTopology.JOB));
     BronzeBehaviorTopology.build(
-        source, decode, TableLoader.fromHadoopTable(table.location()), new CollectingSink(), 1);
+        source, decode, TableLoader.fromHadoopTable(table.location()), new CollectingDlqSink(), 1);
     env.execute("bronze-behavior-test");
 
     table.refresh();
@@ -112,7 +113,7 @@ class BronzeBehaviorTopologyTest {
 
   private static List<GenericRecord> quarantined() throws Exception {
     List<GenericRecord> records = new ArrayList<>();
-    for (byte[] value : CollectingSink.received()) {
+    for (byte[] value : CollectingDlqSink.received()) {
       Decoded decoded =
           ConfluentWire.decode(value, ContractSchemas.quarantinedRecord(), new InMemorySchemas());
       records.add(((Decoded.Event) decoded).value());
@@ -245,6 +246,6 @@ class BronzeBehaviorTopologyTest {
         ConfluentWire.encode(InMemorySchemas.UNREACHABLE_ID, ContractFixtures.view());
 
     assertThatThrownBy(() -> runRaw(List.of(needsRegistry))).isInstanceOf(Exception.class);
-    assertThat(CollectingSink.received()).isEmpty();
+    assertThat(CollectingDlqSink.received()).isEmpty();
   }
 }

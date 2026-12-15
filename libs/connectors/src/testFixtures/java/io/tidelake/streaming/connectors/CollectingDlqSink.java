@@ -1,4 +1,4 @@
-package io.tidelake.streaming.bronzebehavior;
+package io.tidelake.streaming.connectors;
 
 import java.util.List;
 import java.util.Queue;
@@ -8,15 +8,15 @@ import org.apache.flink.api.connector.sink2.SinkWriter;
 import org.apache.flink.api.connector.sink2.WriterInitContext;
 
 /** 격리 토픽 대신 쓰는 sink. 받은 값을 JVM 안에 모은다(미니 클러스터는 같은 JVM에서 돈다). */
-final class CollectingSink implements Sink<byte[]> {
+public final class CollectingDlqSink implements Sink<byte[]> {
   private static final long serialVersionUID = 1L;
   private static final Queue<byte[]> RECEIVED = new ConcurrentLinkedQueue<>();
 
-  static void clear() {
+  public static void clear() {
     RECEIVED.clear();
   }
 
-  static List<byte[]> received() {
+  public static List<byte[]> received() {
     return List.copyOf(RECEIVED);
   }
 
