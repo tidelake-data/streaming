@@ -13,6 +13,7 @@ class BronzeBehaviorConfigTest {
     Map<String, String> env = new HashMap<>();
     env.put("KAFKA_BOOTSTRAP_SERVERS", "kafka:9093");
     env.put("KAFKA_TOPIC", "commerce.behavior.v1");
+    env.put("KAFKA_DLQ_TOPIC", "commerce.behavior.dlq.v1");
     env.put("KAFKA_GROUP_ID", "streaming-bronze-behavior");
     env.put("KAFKA_USER", "streaming");
     env.put("KAFKA_PASSWORD", "kafka-secret");
@@ -33,9 +34,18 @@ class BronzeBehaviorConfigTest {
   void readsEverySettingAndDefaults() {
     BronzeBehaviorConfig config = BronzeBehaviorConfig.fromEnv(env());
 
-    assertThat(config.kafka().topic()).isEqualTo("commerce.behavior.v1");
+    assertThat(config.topics())
+        .isEqualTo(
+            new BronzeBehaviorConfig.Topics(
+                "commerce.behavior.v1", "streaming-bronze-behavior", "commerce.behavior.dlq.v1"));
+    assertThat(config.kafka().bootstrapServers()).isEqualTo("kafka:9093");
+    assertThat(config.kafka().user()).isEqualTo("streaming");
+    assertThat(config.registry())
+        .isEqualTo(
+            new BronzeBehaviorConfig.Registry(
+                "https://registry:8081", "streaming", "registry-secret"));
     assertThat(config.checkpointInterval()).isEqualTo(Duration.ofSeconds(10));
-    assertThat(config.storage().region()).isEqualTo("us-east-1");
+    assertThat(config.catalog().storage().region()).isEqualTo("us-east-1");
   }
 
   @Test
@@ -51,41 +61,16 @@ class BronzeBehaviorConfigTest {
   }
 
   @Test
-  void kafkaClientUsesTlsAndScram() {
-    var properties = BronzeBehaviorConfig.fromEnv(env()).kafka().clientProperties();
-
-    assertThat(properties.getProperty("security.protocol")).isEqualTo("SASL_SSL");
-    assertThat(properties.getProperty("sasl.mechanism")).isEqualTo("SCRAM-SHA-512");
-    assertThat(properties.getProperty("sasl.jaas.config"))
-        .contains("username=\"streaming\"")
-        .contains("password=\"kafka-secret\"");
-  }
-
-  @Test
-  void registryClientUsesBasicAuth() {
-    assertThat(BronzeBehaviorConfig.fromEnv(env()).registry().clientConfig())
-        .containsEntry("basic.auth.credentials.source", "USER_INFO")
-        .containsEntry("basic.auth.user.info", "streaming:registry-secret");
-  }
-
-  @Test
-  void catalogUsesRestWithOwnS3Keys() {
+  void readsCatalogStorageAndOptionalSettings() {
     Map<String, String> env = env();
     env.put("CHECKPOINT_INTERVAL_SECONDS", "30");
     env.put("S3_REGION", "ap-northeast-2");
     BronzeBehaviorConfig config = BronzeBehaviorConfig.fromEnv(env);
 
     assertThat(config.checkpointInterval()).isEqualTo(Duration.ofSeconds(30));
-    assertThat(config.catalogProperties())
-        .containsEntry("uri", "https://polaris:8181/api/catalog")
-        .containsEntry("warehouse", "lakehouse")
-        .containsEntry("credential", "client:catalog-secret")
-        .containsEntry("oauth2-server-uri", "https://polaris:8181/api/catalog/v1/oauth/tokens")
-        .containsEntry("io-impl", "org.apache.iceberg.aws.s3.S3FileIO")
-        .containsEntry("s3.endpoint", "https://s3:8333")
-        .containsEntry("s3.path-style-access", "true")
-        .containsEntry("s3.access-key-id", "access")
-        .containsEntry("s3.secret-access-key", "s3-secret")
-        .containsEntry("client.region", "ap-northeast-2");
+    assertThat(config.catalog().rest().uri()).isEqualTo("https://polaris:8181/api/catalog");
+    assertThat(config.catalog().rest().clientId()).isEqualTo("client");
+    assertThat(config.catalog().storage().endpoint()).isEqualTo("https://s3:8333");
+    assertThat(config.catalog().storage().region()).isEqualTo("ap-northeast-2");
   }
 }

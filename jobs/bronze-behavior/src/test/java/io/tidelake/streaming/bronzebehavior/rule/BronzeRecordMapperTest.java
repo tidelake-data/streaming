@@ -2,8 +2,8 @@ package io.tidelake.streaming.bronzebehavior.rule;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
-import io.tidelake.streaming.bronzebehavior.ContractFixtures;
 import io.tidelake.streaming.bronzebehavior.model.KafkaPosition;
+import io.tidelake.streaming.serialization.ContractFixtures;
 import java.time.Instant;
 import java.util.List;
 import org.apache.avro.generic.GenericRecord;
