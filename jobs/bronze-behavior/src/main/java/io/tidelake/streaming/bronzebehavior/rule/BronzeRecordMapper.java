@@ -1,6 +1,7 @@
 package io.tidelake.streaming.bronzebehavior.rule;
 
 import io.tidelake.streaming.bronzebehavior.model.KafkaPosition;
+import io.tidelake.streaming.serialization.ContractFields;
 import java.time.Instant;
 import java.util.ArrayList;
 import java.util.Collections;

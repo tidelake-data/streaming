@@ -1,3 +1,4 @@
-# jar 하나만 이미지에 넣는다.
+# 잡의 jar만 이미지에 넣는다.
 *
 !jobs/bronze-behavior/build/libs/bronze-behavior.jar
+!jobs/silver-behavior/build/libs/silver-behavior.jar

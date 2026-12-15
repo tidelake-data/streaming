@@ -19,6 +19,7 @@ dependencies {
     runtimeOnly(libs.hadoop.runtime)
 
     testImplementation(testFixtures(project(":libs:serialization")))
+    testImplementation(testFixtures(project(":libs:connectors")))
     testImplementation(libs.flink.streaming)
     testImplementation(libs.flink.table.bridge)
     testImplementation(libs.flink.table.runtime)

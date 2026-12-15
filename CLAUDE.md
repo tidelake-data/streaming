@@ -1,6 +1,6 @@
 # streaming
 
-Kafka의 이벤트를 Iceberg 테이블로 옮기는 Flink 잡을 둔다. 순수 Java이고 Spring은 쓰지 않는다.
+Kafka의 이벤트를 Iceberg 테이블로 옮기고(bronze) 믿고 쓸 수 있게 거르는(silver) Flink 잡을 둔다. 순수 Java이고 Spring은 쓰지 않는다.
 요구사항과 추적 색인은 메인 레포(`../../docs/capabilities/`, `../../docs/trace/`의 `BRONZE`, `SILVER`)에 있다.
 
 ## 구조
@@ -10,12 +10,13 @@ Kafka의 이벤트를 Iceberg 테이블로 옮기는 Flink 잡을 둔다. 순수
 | `gradle/libs.versions.toml` | 의존성 버전(한 곳) |
 | `buildSrc/` | 모든 모듈의 공통 빌드 규칙: Java 버전, 포맷, Error Prone, 테스트, 커버리지 하한 |
 | `libs/serialization/` | 계약 스키마(빌드 때 받는다), 레지스트리 전송 형식의 읽기·쓰기, 격리 레코드, 레지스트리 조회. 테스트 픽스처로 계약의 예시와 가짜 레지스트리를 내준다 |
-| `libs/connectors/` | Kafka·카탈로그 접속 설정과 격리 토픽(DLQ) sink |
+| `libs/connectors/` | Kafka·카탈로그 접속 설정, 격리 토픽(DLQ) sink, 계약에서 테이블 컬럼 만들기, 테이블 준비 |
 | `jobs/bronze-behavior/` | 행동 이벤트를 `bronze.behavior_events`에 그대로 쌓는 잡. 읽지 못한 메시지는 격리 토픽으로 보낸다 |
+| `jobs/silver-behavior/` | `bronze.behavior_events`를 이어 읽어 규칙 위반과 지연을 격리하고 중복을 걸러 `silver.behavior_events`에 쌓는 잡 |
 | `jobs/<잡>/…/rule/` | Flink를 모르는 판정·변환 로직 |
 | `jobs/<잡>/…/function/` | Flink 연산자와 변환 어댑터 |
 | `contracts.lock` | 맞추는 `contracts`의 버전과 커밋 |
-| `Dockerfile` | 잡 이미지(Flink 2.3.1, Java 17) |
+| `Dockerfile` | 잡 이미지(Flink 2.3.1, Java 17). 잡마다 jar 하나가 `/opt/flink/usrlib/`에 들어간다 |
 
 ## 명령
 
@@ -38,8 +39,11 @@ python3 .claude/harness/check.py   # 하네스 배포 파일이 고쳐지지 않
 - **스키마를 등록하지 않는다.** 레지스트리는 조회만 한다(`SchemaSource`). Flink의 레지스트리 직렬화기는 쓰지 않는다(쓸 때 스키마를 등록한다).
 - **읽지 못한 메시지는 격리하고, 레지스트리 장애는 격리하지 않는다.** 형식이 틀린 값은 `UNDECODABLE`로 격리 토픽에 보내고 잡은 계속 돈다. 레지스트리에 닿지 못한 것은 예외로 올려 잡이 다시 시작하게 한다.
 - **bronze는 값을 바꾸지 않는다.** 정제, 중복 제거, 형 변환은 silver의 일이다.
+- **silver의 격리 판정은 그 이벤트의 값만 쓴다.** 발생 시각(`occurred_at`)과 도착 시각(bronze의 `kafka_timestamp`)의 차이로 `LATE`, `FUTURE_TIMESTAMP`를 정한다. 워터마크나 처리 시각을 판정에 쓰지 않는다. bronze를 다시 읽어도 결과가 같아야 한다.
+- **워터마크는 도착 시각에서 만들고 상태를 지우는 데만 쓴다.** 발생 시각은 클라이언트가 보낸 값이라 워터마크에 쓰지 않는다(메인 레포 설계 004의 실측 결과).
+- **잡끼리 서로 참조하지 않는다.** silver의 테스트는 bronze 잡의 코드가 아니라 `BronzeTableFixture`로 bronze 테이블의 모양을 만든다. bronze의 컬럼을 바꾸면 이 픽스처도 같이 본다.
 - **`rule/`과 `model/`은 Flink와 Kafka를 모른다.** `ArchitectureTest`가 지킨다.
-- **source와 sink의 `uid`를 바꾸지 않는다.** 세이브포인트 복원이 그 값에 묶인다.
+- **source, sink, 상태가 있는 연산자의 `uid`를 바꾸지 않는다.** 세이브포인트 복원이 그 값에 묶인다.
 - **컴파일러는 JDK 21로 돌고 결과물은 Java 17이다.** Error Prone이 JDK 21을 요구하고 Flink 이미지는 Java 17이다. Java 17에 없는 API는 컴파일되지 않는다.
 - **경고는 오류다.** 억제(`@SuppressWarnings`)는 가장 좁은 범위에 사유와 함께 둔다.
 - **Kafka 클라이언트는 커넥터가 정한 버전만 쓴다.** 레지스트리 클라이언트가 끌고 오는 Confluent 판은 제외해 뒀다. 의존성을 추가할 때 jar에 다른 버전이 들어가지 않는지 본다.
