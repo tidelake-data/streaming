@@ -6,6 +6,7 @@ import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import io.tidelake.streaming.bronzebehavior.function.DecodeFunction;
 import io.tidelake.streaming.bronzebehavior.function.RawMessage;
 import io.tidelake.streaming.bronzebehavior.rule.BronzeSchema;
+import io.tidelake.streaming.connectors.IcebergTables;
 import io.tidelake.streaming.serialization.ConfluentWire;
 import io.tidelake.streaming.serialization.ContractFixtures;
 import io.tidelake.streaming.serialization.ContractSchemas;
@@ -79,12 +80,12 @@ class BronzeBehaviorTopologyTest {
     Table table;
     try (HadoopCatalog catalog =
         new HadoopCatalog(new Configuration(), warehouse.toUri().toString())) {
-      BronzeBehaviorTable.ensure(
+      IcebergTables.ensure(
           catalog,
-          BronzeBehaviorTable.IDENTIFIER,
+          BronzeBehaviorTopology.TABLE,
           tableSchema,
           BronzeSchema.partitionSpec(tableSchema));
-      table = catalog.loadTable(BronzeBehaviorTable.IDENTIFIER);
+      table = catalog.loadTable(BronzeBehaviorTopology.TABLE);
     }
     List<RowData> messages = new ArrayList<>();
     for (int i = 0; i < values.size(); i++) {

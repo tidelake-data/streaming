@@ -4,6 +4,7 @@ import io.tidelake.streaming.bronzebehavior.function.DecodeFunction;
 import io.tidelake.streaming.bronzebehavior.function.RawMessageDeserializer;
 import io.tidelake.streaming.bronzebehavior.rule.BronzeSchema;
 import io.tidelake.streaming.connectors.DlqSink;
+import io.tidelake.streaming.connectors.IcebergTables;
 import io.tidelake.streaming.serialization.ContractSchemas;
 import io.tidelake.streaming.serialization.RegistrySchemas;
 import org.apache.flink.api.common.eventtime.WatermarkStrategy;
@@ -28,9 +29,9 @@ public final class BronzeBehaviorMain {
     Schema tableSchema = BronzeSchema.tableSchema(contract);
 
     CatalogLoader catalogLoader = config.catalog().loader();
-    BronzeBehaviorTable.ensure(
+    IcebergTables.ensure(
         catalogLoader.loadCatalog(),
-        BronzeBehaviorTable.IDENTIFIER,
+        BronzeBehaviorTopology.TABLE,
         tableSchema,
         BronzeSchema.partitionSpec(tableSchema));
 
@@ -65,7 +66,7 @@ public final class BronzeBehaviorMain {
     BronzeBehaviorTopology.build(
         messages,
         decode,
-        TableLoader.fromCatalog(catalogLoader, BronzeBehaviorTable.IDENTIFIER),
+        TableLoader.fromCatalog(catalogLoader, BronzeBehaviorTopology.TABLE),
         DlqSink.create(config.kafka(), topics.dlq()),
         1);
     env.execute(BronzeBehaviorTopology.JOB);

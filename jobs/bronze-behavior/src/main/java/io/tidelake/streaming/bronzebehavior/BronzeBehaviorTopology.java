@@ -5,12 +5,14 @@ import org.apache.flink.api.connector.sink2.Sink;
 import org.apache.flink.streaming.api.datastream.DataStream;
 import org.apache.flink.streaming.api.datastream.SingleOutputStreamOperator;
 import org.apache.flink.table.data.RowData;
+import org.apache.iceberg.catalog.TableIdentifier;
 import org.apache.iceberg.flink.TableLoader;
 import org.apache.iceberg.flink.sink.FlinkSink;
 
 /** source에서 받은 메시지를 읽어 bronze 테이블에 그대로 쌓고, 읽지 못한 것은 격리 토픽으로 보낸다. 로직은 없다. */
 final class BronzeBehaviorTopology {
   static final String JOB = "bronze-behavior";
+  static final TableIdentifier TABLE = TableIdentifier.of("bronze", "behavior_events");
   // 세이브포인트 복원이 이 값들에 묶인다. 한번 정하면 바꾸지 않는다.
   static final String DECODE_UID = "bronze-behavior-decode";
   static final String DLQ_UID = "bronze-behavior-dlq";

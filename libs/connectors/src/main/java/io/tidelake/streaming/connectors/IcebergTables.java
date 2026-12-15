@@ -1,4 +1,4 @@
-package io.tidelake.streaming.bronzebehavior;
+package io.tidelake.streaming.connectors;
 
 import org.apache.iceberg.PartitionSpec;
 import org.apache.iceberg.Schema;
@@ -7,13 +7,12 @@ import org.apache.iceberg.catalog.SupportsNamespaces;
 import org.apache.iceberg.catalog.TableIdentifier;
 import org.apache.iceberg.exceptions.AlreadyExistsException;
 
-/** bronze 테이블이 없으면 만든다. 있으면 건드리지 않는다. */
-final class BronzeBehaviorTable {
-  static final TableIdentifier IDENTIFIER = TableIdentifier.of("bronze", "behavior_events");
+/** 잡이 쓰는 테이블을 준비한다. */
+public final class IcebergTables {
+  private IcebergTables() {}
 
-  private BronzeBehaviorTable() {}
-
-  static void ensure(
+  /** 테이블이 없으면 만든다. 있으면 건드리지 않는다. */
+  public static void ensure(
       Catalog catalog, TableIdentifier identifier, Schema schema, PartitionSpec spec) {
     if (catalog instanceof SupportsNamespaces namespaces
         && !namespaces.namespaceExists(identifier.namespace())) {
