@@ -32,7 +32,10 @@ jobs:
       - uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880 # v6.3.0
         with:
           distribution: temurin
-          java-version: "17"
+          # 17은 테스트 실행용(잡이 도는 버전), 21은 Gradle과 컴파일러용. 마지막에 적은 것이 기본이다.
+          java-version: |
+            17
+            21
       - uses: gradle/actions/setup-gradle@e8fca55a592a1b6a1217db26eec54c8faaf5aceb # v6.5.0
       - run: ./gradlew shadowJar --no-daemon
       - uses: docker/setup-buildx-action@f87e5991a6d7451dcb8d9637bfbc97413f497069 # v4.4.1

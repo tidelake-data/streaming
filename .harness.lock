@@ -13,8 +13,8 @@
     ".claude/settings.json": "b69691d2e593e42f1eda82af23dbcc14c8d4d03da97876daacb9c685ed7ced20",
     ".editorconfig": "df242877403589fbddf5c3e09e5de0c4ec7f123ff6cf11a4bfe0cf9428b4acd7",
     ".github/pull_request_template.md": "094a2552cf823343be60d351eb5f1d9fa2a1cd5c7990bee73bbd1f645d150c69",
-    ".github/workflows/checks.yml": "a85986970a3c6204466944cec051f4abad5acdba67bb4e3c4f53d3ba45fe5ce7",
-    ".github/workflows/image.yml": "282ab01ed0ddbf69c72a2ea27c3e63f23f20514127fe8a0f878f8182d6c3c8b9",
+    ".github/workflows/checks.yml": "cbb045184bea01fb9d5b569acda60e07662dc6915866edca0f830f655babd808",
+    ".github/workflows/image.yml": "88b9bfc261fe360db1b4732a5b5bb29a584c4a9b915e28e75030a2dafad5ff22",
     "CONSTRAINTS.md": "1e293105ac32e19ec3fa0756c731d5dad88a4a8d77f96062419ae8890fe83413",
     "lefthook.yml": "40c3a9db80da45d98c8675eac3a17e444d8906886360453182156c1f0cd16241"
   },
