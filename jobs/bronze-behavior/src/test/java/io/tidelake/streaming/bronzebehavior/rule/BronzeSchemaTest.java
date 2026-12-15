@@ -3,7 +3,7 @@ package io.tidelake.streaming.bronzebehavior.rule;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
-import io.tidelake.streaming.bronzebehavior.ContractFixtures;
+import io.tidelake.streaming.serialization.ContractFixtures;
 import java.util.List;
 import org.apache.avro.SchemaBuilder;
 import org.apache.iceberg.PartitionSpec;

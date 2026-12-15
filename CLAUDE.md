@@ -1,7 +1,7 @@
 # streaming
 
 Kafka의 이벤트를 Iceberg 테이블로 옮기는 Flink 잡을 둔다. 순수 Java이고 Spring은 쓰지 않는다.
-요구사항과 추적 색인은 메인 레포(`../../docs/capabilities/BRONZE.md`, `../../docs/trace/BRONZE.md`)에 있다.
+요구사항과 추적 색인은 메인 레포(`../../docs/capabilities/`, `../../docs/trace/`의 `BRONZE`, `SILVER`)에 있다.
 
 ## 구조
 
@@ -9,7 +9,9 @@ Kafka의 이벤트를 Iceberg 테이블로 옮기는 Flink 잡을 둔다. 순수
 | --- | --- |
 | `gradle/libs.versions.toml` | 의존성 버전(한 곳) |
 | `buildSrc/` | 모든 모듈의 공통 빌드 규칙: Java 버전, 포맷, Error Prone, 테스트, 커버리지 하한 |
-| `jobs/bronze-behavior/` | 행동 이벤트를 `bronze.behavior_events`에 그대로 쌓는 잡 |
+| `libs/serialization/` | 계약 스키마(빌드 때 받는다), 레지스트리 전송 형식의 읽기·쓰기, 격리 레코드, 레지스트리 조회. 테스트 픽스처로 계약의 예시와 가짜 레지스트리를 내준다 |
+| `libs/connectors/` | Kafka·카탈로그 접속 설정과 격리 토픽(DLQ) sink |
+| `jobs/bronze-behavior/` | 행동 이벤트를 `bronze.behavior_events`에 그대로 쌓는 잡. 읽지 못한 메시지는 격리 토픽으로 보낸다 |
 | `jobs/<잡>/…/rule/` | Flink를 모르는 판정·변환 로직 |
 | `jobs/<잡>/…/function/` | Flink 연산자와 변환 어댑터 |
 | `contracts.lock` | 맞추는 `contracts`의 버전과 커밋 |
@@ -32,7 +34,9 @@ python3 .claude/harness/check.py   # 하네스 배포 파일이 고쳐지지 않
 
 공통 작업 규칙은 메인 레포 `CLAUDE.md`에, 구조와 Flink 규칙은 `.claude/rules/`에 있다. 여기에는 자주 틀리는 것만 적는다.
 
-- **이벤트 형식을 손으로 정의하지 않는다.** 스키마는 빌드 때 `contracts.lock`의 커밋에서 받아 싣고, 테이블 컬럼도 그 스키마에서 만든다(`rule/BronzeSchema`).
+- **이벤트 형식을 손으로 정의하지 않는다.** 스키마는 빌드 때 `contracts.lock`의 커밋에서 받아 싣고(`libs/serialization`), 테이블 컬럼도 그 스키마에서 만든다(`rule/BronzeSchema`).
+- **스키마를 등록하지 않는다.** 레지스트리는 조회만 한다(`SchemaSource`). Flink의 레지스트리 직렬화기는 쓰지 않는다(쓸 때 스키마를 등록한다).
+- **읽지 못한 메시지는 격리하고, 레지스트리 장애는 격리하지 않는다.** 형식이 틀린 값은 `UNDECODABLE`로 격리 토픽에 보내고 잡은 계속 돈다. 레지스트리에 닿지 못한 것은 예외로 올려 잡이 다시 시작하게 한다.
 - **bronze는 값을 바꾸지 않는다.** 정제, 중복 제거, 형 변환은 silver의 일이다.
 - **`rule/`과 `model/`은 Flink와 Kafka를 모른다.** `ArchitectureTest`가 지킨다.
 - **source와 sink의 `uid`를 바꾸지 않는다.** 세이브포인트 복원이 그 값에 묶인다.
@@ -40,5 +44,5 @@ python3 .claude/harness/check.py   # 하네스 배포 파일이 고쳐지지 않
 - **경고는 오류다.** 억제(`@SuppressWarnings`)는 가장 좁은 범위에 사유와 함께 둔다.
 - **Kafka 클라이언트는 커넥터가 정한 버전만 쓴다.** 레지스트리 클라이언트가 끌고 오는 Confluent 판은 제외해 뒀다. 의존성을 추가할 때 jar에 다른 버전이 들어가지 않는지 본다.
 - **신뢰할 CA는 JVM의 신뢰 저장소로 받는다.** 코드에 인증서 경로를 두지 않는다. 접속 정보는 환경변수로 받고(`.env.example`), 비밀값을 코드나 파일에 적지 않는다.
-- 진입점(`*Main`)과 레지스트리 역직렬화(`RegistryAvroDeserializer`)는 커버리지에서 뺐다. 실제 클러스터에서 메인 레포의 e2e가 검증한다. 판정 로직을 여기에 넣지 않는다.
+- 진입점(`*Main`)과 레지스트리 어댑터(`RegistrySchemas`)는 커버리지에서 뺐다. 실제 클러스터에서 메인 레포의 e2e가 검증한다. 판정 로직을 여기에 넣지 않는다.
 - `.harness.lock`에 적힌 파일(`.claude/`, `CONSTRAINTS.md`, CI 워크플로, `lefthook.yml`)은 메인 레포에서 배포된 것이다. 여기서 고치지 않는다.

@@ -1,0 +1,44 @@
+package io.tidelake.streaming.serialization;
+
+import java.io.IOException;
+import java.util.Map;
+import java.util.Optional;
+import org.apache.avro.Schema;
+
+/**
+ * 레지스트리 대신 쓰는 가짜. 행동 이벤트 스키마는 1번, 격리 레코드 스키마는 2번으로 등록돼 있다고 본다.
+ *
+ * <p>{@link #UNREACHABLE_ID}를 물으면 레지스트리에 닿지 못한 것처럼 예외를 던진다.
+ */
+public final class InMemorySchemas implements SchemaSource {
+  public static final int BEHAVIOR_ID = 1;
+  public static final int QUARANTINE_ID = 2;
+  public static final int UNREACHABLE_ID = 500;
+  public static final String QUARANTINE_SUBJECT = "commerce.behavior.dlq.v1-value";
+
+  private final Map<Integer, Schema> byId =
+      Map.of(
+          BEHAVIOR_ID, ContractSchemas.userBehaviorEvent(),
+          QUARANTINE_ID, ContractSchemas.quarantinedRecord());
+
+  /** 연산자에 넘길 팩토리. 직렬화돼 작업 노드로 간다. */
+  public static SchemaSourceFactory factory() {
+    return InMemorySchemas::new;
+  }
+
+  @Override
+  public Optional<Schema> byId(int id) throws IOException {
+    if (id == UNREACHABLE_ID) {
+      throw new IOException("registry unreachable");
+    }
+    return Optional.ofNullable(byId.get(id));
+  }
+
+  @Override
+  public int idOf(String subject, Schema schema) throws IOException {
+    if (QUARANTINE_SUBJECT.equals(subject) && schema.equals(byId.get(QUARANTINE_ID))) {
+      return QUARANTINE_ID;
+    }
+    throw new IOException("schema not registered under " + subject);
+  }
+}

@@ -5,50 +5,6 @@ plugins {
     id("com.gradleup.shadow")
 }
 
-// 고정한 contracts 커밋의 스키마를 빌드 때 받아 리소스로 싣는다. 형식을 손으로 다시 정의하지 않는다.
-val contractsDir = providers.environmentVariable("CONTRACTS_DIR")
-    .orElse(rootProject.layout.projectDirectory.dir("../contracts").asFile.absolutePath)
-val contractsCommit = providers.fileContents(rootProject.layout.projectDirectory.file("contracts.lock"))
-    .asText
-    .map { text -> Regex("""commit\s*=\s*"([0-9a-f]{40})"""").find(text)!!.groupValues[1] }
-val contractResources = layout.buildDirectory.dir("generated/contract-resources")
-
-val fetchContractSchema = tasks.register<Exec>("fetchContractSchema") {
-    val target = contractResources.map { it.file("contracts/UserBehaviorEvent.avsc") }
-    inputs.property("commit", contractsCommit)
-    outputs.file(target)
-    commandLine(
-        "git", "-C", contractsDir.get(), "show",
-        "${contractsCommit.get()}:schemas/avro/commerce/behavior/UserBehaviorEvent.avsc",
-    )
-    doFirst {
-        target.get().asFile.parentFile.mkdirs()
-        standardOutput = target.get().asFile.outputStream()
-    }
-}
-
-// 계약의 유효한 예시 메시지를 테스트 입력으로 쓴다.
-val contractTestResources = layout.buildDirectory.dir("generated/contract-test-resources")
-
-val fetchContractExamples = tasks.register<Exec>("fetchContractExamples") {
-    val target = contractTestResources.map { it.dir("contracts") }
-    inputs.property("commit", contractsCommit)
-    outputs.dir(target)
-    commandLine(
-        "sh", "-c",
-        "mkdir -p \"\$1\" && git -C \"\$2\" archive \"\$3\" examples | tar -x -C \"\$1\"",
-        "fetch", target.get().asFile.absolutePath, contractsDir.get(), contractsCommit.get(),
-    )
-}
-
-sourceSets.test {
-    resources.srcDir(files(contractTestResources).builtBy(fetchContractExamples))
-}
-
-sourceSets.main {
-    resources.srcDir(files(contractResources).builtBy(fetchContractSchema))
-}
-
 dependencies {
     // Flink 배포판에 이미 들어 있어 잡 jar에는 싣지 않는다.
     compileOnly(libs.flink.streaming)
@@ -56,17 +12,13 @@ dependencies {
     compileOnly(libs.flink.table.runtime)
     compileOnly(libs.flink.connector.base)
 
-    implementation(libs.flink.connector.kafka)
-    implementation(libs.flink.avro.registry) {
-        // 레지스트리 클라이언트가 Confluent 판 Kafka 클라이언트를 끌고 온다. Kafka 커넥터가 정한 버전만 쓴다.
-        exclude(group = "org.apache.kafka", module = "kafka-clients")
-    }
-    implementation(libs.iceberg.flink)
+    // 계약 스키마와 전송 형식, Kafka·Iceberg 접속 조립은 잡들이 같이 쓴다.
+    implementation(project(":libs:serialization"))
+    implementation(project(":libs:connectors"))
     implementation(libs.iceberg.aws)
-    // Iceberg의 카탈로그 로더가 Hadoop 설정 클래스를 요구한다.
-    implementation(libs.hadoop.api)
     runtimeOnly(libs.hadoop.runtime)
 
+    testImplementation(testFixtures(project(":libs:serialization")))
     testImplementation(libs.flink.streaming)
     testImplementation(libs.flink.table.bridge)
     testImplementation(libs.flink.table.runtime)
@@ -92,12 +44,12 @@ tasks.named<ShadowJar>("shadowJar") {
     }
 }
 
-// 진입점과 Kafka·레지스트리에 붙는 역직렬화는 실제 클러스터에서 검증한다(메인 레포 e2e).
+// 진입점은 실제 클러스터에서 검증한다(메인 레포 e2e).
 tasks.named<JacocoCoverageVerification>("jacocoTestCoverageVerification") {
     classDirectories.setFrom(
         files(classDirectories.files.map {
             fileTree(it) {
-                exclude("**/BronzeBehaviorMain*", "**/function/RegistryAvroDeserializer*")
+                exclude("**/BronzeBehaviorMain*")
             }
         }),
     )

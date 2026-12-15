@@ -1,4 +1,4 @@
-package io.tidelake.streaming.bronzebehavior;
+package io.tidelake.streaming.serialization;
 
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
@@ -10,14 +10,14 @@ import org.apache.avro.Schema;
 import org.apache.avro.generic.GenericData;
 import org.apache.avro.generic.GenericRecord;
 
-/** 고정한 contracts 커밋의 스키마와 유효한 예시 메시지. 생산자·소비자 테스트의 공통 입력이다. */
+/** 고정한 contracts 커밋의 유효한 예시 메시지. 생산자·소비자 테스트의 공통 입력이다. */
 public final class ContractFixtures {
   private static final ObjectMapper JSON = new ObjectMapper();
 
   private ContractFixtures() {}
 
   public static Schema schema() {
-    return ContractSchema.load();
+    return ContractSchemas.userBehaviorEvent();
   }
 
   /** 장바구니 담기 예시. 모든 필드에 값이 있다. */
@@ -32,6 +32,18 @@ public final class ContractFixtures {
 
   public static List<GenericRecord> all() {
     return List.of(addToCart(), view());
+  }
+
+  /** 예시를 복사해 필드 하나를 바꾼다. */
+  public static GenericRecord with(GenericRecord event, String field, Object value) {
+    GenericRecord copy = new GenericData.Record((GenericData.Record) event, true);
+    Schema type = valueSchema(event.getSchema().getField(field).schema());
+    copy.put(
+        field,
+        value != null && type.getType() == Schema.Type.ENUM
+            ? new GenericData.EnumSymbol(type, value.toString())
+            : value);
+    return copy;
   }
 
   private static GenericRecord example(String name) {
