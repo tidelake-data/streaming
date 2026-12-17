@@ -21,7 +21,7 @@ public final class ContractSchemas {
     return load(BEHAVIOR + "QuarantinedRecord.avsc");
   }
 
-  private static Schema load(String resource) {
+  static Schema load(String resource) {
     try (InputStream in = ContractSchemas.class.getResourceAsStream(resource)) {
       if (in == null) {
         throw new IllegalStateException("contract schema not found on classpath: " + resource);
