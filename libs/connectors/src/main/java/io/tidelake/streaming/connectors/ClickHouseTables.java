@@ -65,7 +65,8 @@ public final class ClickHouseTables {
     return "`" + name + "`";
   }
 
-  private static String columnType(Schema.Field field) {
+  /** 계약의 필드 하나에 맞는 ClickHouse 컬럼 타입. 테이블을 만드는 문장과 쓰는 쪽이 같은 타입을 쓴다. */
+  static String columnType(Schema.Field field) {
     Schema value = ContractFields.valueSchema(field.schema());
     String type =
         switch (value.getType()) {

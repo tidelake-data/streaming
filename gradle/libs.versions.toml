@@ -8,6 +8,8 @@ flink = "2.3.1"
 flink-kafka = "5.1.0-2.3"
 iceberg = "1.12.0"
 hadoop = "3.4.3"
+# ClickHouse 공식 Flink 커넥터(메인 레포 ADR-0009). Flink 2.x용 묶음 하나(all)로만 배포된다.
+clickhouse-flink = "0.3.0"
 avro = "1.12.2"
 junit = "6.1.3"
 assertj = "3.27.7"
@@ -32,6 +34,7 @@ flink-connector-base = { module = "org.apache.flink:flink-connector-base", versi
 flink-connector-kafka = { module = "org.apache.flink:flink-connector-kafka", version.ref = "flink-kafka" }
 flink-avro-registry = { module = "org.apache.flink:flink-avro-confluent-registry", version.ref = "flink" }
 iceberg-flink = { module = "org.apache.iceberg:iceberg-flink-runtime-2.3", version.ref = "iceberg" }
+clickhouse-flink = { module = "com.clickhouse.flink:flink-connector-clickhouse-2.0.0", version.ref = "clickhouse-flink" }
 iceberg-aws = { module = "org.apache.iceberg:iceberg-aws-bundle", version.ref = "iceberg" }
 hadoop-api = { module = "org.apache.hadoop:hadoop-client-api", version.ref = "hadoop" }
 hadoop-runtime = { module = "org.apache.hadoop:hadoop-client-runtime", version.ref = "hadoop" }
