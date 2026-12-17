@@ -9,7 +9,9 @@ import static io.tidelake.streaming.goldbehavior.BehaviorEvents.view;
 import static org.assertj.core.api.Assertions.assertThat;
 
 import io.tidelake.streaming.goldbehavior.model.BehaviorEvent;
+import io.tidelake.streaming.goldbehavior.model.Limits;
 import io.tidelake.streaming.goldbehavior.model.SessionSummary;
+import java.time.Duration;
 import java.util.ArrayList;
 import java.util.Collections;
 import java.util.List;
@@ -83,6 +85,20 @@ class SessionFunnelsTest {
     SessionSummary withLate = SessionFunnels.merge(soFar, SessionFunnels.of(view("p", "s", NOON)));
 
     assertThat(withLate).isEqualTo(new SessionSummary(3, ms(0), ms(700), ms(0), ms(700), null));
+  }
+
+  @Test
+  @DisplayName("[GOLD-R8] 정오에 도착한 이벤트는 세션의 상태를 보존 기간 1시간 30분 + 순서 어긋남 허용 1분인 13:31까지 붙들어 둔다")
+  void sessionStateExpiresAfterRetentionAndOutOfOrderness() {
+    Limits limits =
+        new Limits(
+            Duration.ofMinutes(1),
+            Duration.ofHours(1),
+            Duration.ofMinutes(90),
+            Duration.ofMinutes(1));
+
+    assertThat(SessionFunnels.expiresAt(NOON.toEpochMilli(), limits))
+        .isEqualTo(NOON.plus(Duration.ofMinutes(91)).toEpochMilli());
   }
 
   @Test
