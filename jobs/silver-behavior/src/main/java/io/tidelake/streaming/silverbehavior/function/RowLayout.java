@@ -15,7 +15,7 @@ import org.apache.flink.table.types.logical.RowType;
 /**
  * bronze 행과 silver 행의 컬럼 자리. 컬럼을 이름으로 찾아 두고 행마다 자리로 읽는다.
  *
- * <p>값을 바꾸지 않는다. 판정에 쓸 값을 꺼내고, silver에 없는 컬럼을 빼는 일만 한다.
+ * <p>값을 바꾸지 않는다. 판정에 쓸 값을 꺼내고, silver의 컬럼을 이름으로 찾아 옮기는 일만 한다.
  */
 public final class RowLayout implements Serializable {
   private static final long serialVersionUID = 1L;
