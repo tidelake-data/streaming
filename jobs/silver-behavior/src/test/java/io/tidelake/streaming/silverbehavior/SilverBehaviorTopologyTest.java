@@ -144,7 +144,6 @@ class SilverBehaviorTopologyTest {
     Table table = run(warehouse, List.of(arrivedAtNoon(cart, 100L), arrivedAtNoon(seen, 101L)));
 
     assertThat(table.schema().columns().stream().map(column -> column.name()))
-        .doesNotContain("kafka_timestamp")
         .contains("kafka_partition", "kafka_offset");
     Map<Object, Record> byId =
         read(table).stream().collect(Collectors.toMap(row -> row.getField("event_id"), row -> row));
@@ -162,6 +161,26 @@ class SilverBehaviorTopologyTest {
     assertThat(row.getField("kafka_offset")).isEqualTo(100L);
     assertThat(byId.get(id(1)).getField("quantity")).isNull();
     assertThat(quarantined()).isEmpty();
+  }
+
+  @Test
+  @DisplayName("[SILVER-R9] silver 행의 kafka_timestamp는 bronze의 그 행이 도착한 시각과 같다")
+  void carriesTheArrivalTimeOfTheBronzeRow() throws Exception {
+    Instant earlier = NOON.minus(Duration.ofMinutes(7));
+    List<RowData> rows =
+        List.of(
+            BronzeTableFixture.row(view(id(1), earlier.minusSeconds(1)), 0, 1L, earlier),
+            BronzeTableFixture.row(view(id(2), NOON.minusSeconds(1)), 0, 2L, NOON));
+
+    Table table = run(warehouse, rows);
+
+    Map<Object, Instant> arrivedAt =
+        read(table).stream()
+            .collect(
+                Collectors.toMap(
+                    row -> row.getField("event_id"),
+                    row -> ((OffsetDateTime) row.getField("kafka_timestamp")).toInstant()));
+    assertThat(arrivedAt).containsOnly(Map.entry(id(1), earlier), Map.entry(id(2), NOON));
   }
 
   @Test

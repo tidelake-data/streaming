@@ -1,7 +1,7 @@
 # streaming
 
-Kafka의 이벤트를 Iceberg 테이블로 옮기고(bronze) 믿고 쓸 수 있게 거르는(silver) Flink 잡을 둔다. 순수 Java이고 Spring은 쓰지 않는다.
-요구사항과 추적 색인은 메인 레포(`../../docs/capabilities/`, `../../docs/trace/`의 `BRONZE`, `SILVER`)에 있다.
+Kafka의 이벤트를 Iceberg 테이블로 옮기고(bronze) 믿고 쓸 수 있게 거르고(silver) 지표로 집계하는(gold) Flink 잡을 둔다. 순수 Java이고 Spring은 쓰지 않는다.
+요구사항과 추적 색인은 메인 레포(`../../docs/capabilities/`, `../../docs/trace/`의 `BRONZE`, `SILVER`, `GOLD`)에 있다.
 
 ## 구조
 
@@ -9,10 +9,11 @@ Kafka의 이벤트를 Iceberg 테이블로 옮기고(bronze) 믿고 쓸 수 있�
 | --- | --- |
 | `gradle/libs.versions.toml` | 의존성 버전(한 곳) |
 | `buildSrc/` | 모든 모듈의 공통 빌드 규칙: Java 버전, 포맷, Error Prone, 테스트, 커버리지 하한 |
-| `libs/serialization/` | 계약 스키마(빌드 때 받는다), 레지스트리 전송 형식의 읽기·쓰기, 격리 레코드, 레지스트리 조회. 테스트 픽스처로 계약의 예시와 가짜 레지스트리를 내준다 |
-| `libs/connectors/` | Kafka·카탈로그 접속 설정, 격리 토픽(DLQ) sink, 계약에서 테이블 컬럼 만들기, 테이블 준비 |
+| `libs/serialization/` | 계약 스키마와 테이블 정의(`tables.toml`, 빌드 때 받는다), 레지스트리 전송 형식의 읽기·쓰기, 격리 레코드, 레지스트리 조회. 테스트 픽스처로 계약의 예시와 가짜 레지스트리를 내준다 |
+| `libs/connectors/` | Kafka·카탈로그 접속 설정, 격리 토픽(DLQ) sink, 계약에서 테이블 컬럼 만들기, 테이블 준비, 계약에서 ClickHouse 테이블 문장과 행 만들기, ClickHouse 테이블 준비와 sink |
 | `jobs/bronze-behavior/` | 행동 이벤트를 `bronze.behavior_events`에 그대로 쌓는 잡. 읽지 못한 메시지는 격리 토픽으로 보낸다 |
 | `jobs/silver-behavior/` | `bronze.behavior_events`를 이어 읽어 규칙 위반과 지연을 격리하고 중복을 걸러 `silver.behavior_events`에 쌓는 잡 |
+| `jobs/gold-behavior/` | `silver.behavior_events`를 이어 읽어 `gold`의 세 테이블(종류·플랫폼별 건수, 상품별 활동, 세션 요약)을 집계하는 잡. 같은 행을 Iceberg와 ClickHouse로 보낸다 |
 | `jobs/<잡>/…/rule/` | Flink를 모르는 판정·변환 로직 |
 | `jobs/<잡>/…/function/` | Flink 연산자와 변환 어댑터 |
 | `contracts.lock` | 맞추는 `contracts`의 버전과 커밋 |
@@ -41,12 +42,16 @@ python3 .claude/harness/check.py   # 하네스 배포 파일이 고쳐지지 않
 - **bronze는 값을 바꾸지 않는다.** 정제, 중복 제거, 형 변환은 silver의 일이다.
 - **silver의 격리 판정은 그 이벤트의 값만 쓴다.** 발생 시각(`occurred_at`)과 도착 시각(bronze의 `kafka_timestamp`)의 차이로 `LATE`, `FUTURE_TIMESTAMP`를 정한다. 워터마크나 처리 시각을 판정에 쓰지 않는다. bronze를 다시 읽어도 결과가 같아야 한다.
 - **워터마크는 도착 시각에서 만들고 상태를 지우는 데만 쓴다.** 발생 시각은 클라이언트가 보낸 값이라 워터마크에 쓰지 않는다(메인 레포 설계 004의 실측 결과).
-- **잡끼리 서로 참조하지 않는다.** silver의 테스트는 bronze 잡의 코드가 아니라 `BronzeTableFixture`로 bronze 테이블의 모양을 만든다. bronze의 컬럼을 바꾸면 이 픽스처도 같이 본다.
+- **잡끼리 서로 참조하지 않는다.** silver의 테스트는 bronze 잡의 코드가 아니라 `BronzeTableFixture`로, gold의 테스트는 `SilverTableFixture`로 앞 단계 테이블의 모양을 만든다. 앞 단계의 컬럼을 바꾸면 이 픽스처도 같이 본다.
+- **gold의 값을 내는 때는 처리 시간이고 값 자체는 처리 시간과 무관하다.** 부분 합과 내보내기 주기는 언제 낼지만 정한다. 값은 더하기와 최솟값·최댓값만 쓴다(순서와 무관해야 한다). 워터마크는 상태를 지우는 데만 쓴다.
+- **gold의 구간 집계는 두 단계다.** 1차는 키에 분산 번호(`event_id`에서 만든다)를 붙여 묶는다. 한 키에 몰리는 집계를 원래 키로 바로 묶지 않는다.
+- **gold 테이블의 컬럼과 키는 계약(`tables.toml`)에서 만든다.** Iceberg는 키를 식별자 필드로 두고 고쳐 쓴다(쓰는 병렬도 1). `tables.toml`은 이 파일이 쓰는 모양만 읽으므로 계약에 새 모양의 줄이 생기면 `ContractTables`를 같이 고친다.
 - **`rule/`과 `model/`은 Flink와 Kafka를 모른다.** `ArchitectureTest`가 지킨다.
 - **source, sink, 상태가 있는 연산자의 `uid`를 바꾸지 않는다.** 세이브포인트 복원이 그 값에 묶인다.
 - **컴파일러는 JDK 21로 돌고 결과물은 Java 17이다.** Error Prone이 JDK 21을 요구하고 Flink 이미지는 Java 17이다. Java 17에 없는 API는 컴파일되지 않는다.
 - **경고는 오류다.** 억제(`@SuppressWarnings`)는 가장 좁은 범위에 사유와 함께 둔다.
 - **Kafka 클라이언트는 커넥터가 정한 버전만 쓴다.** 레지스트리 클라이언트가 끌고 오는 Confluent 판은 제외해 뒀다. 의존성을 추가할 때 jar에 다른 버전이 들어가지 않는지 본다.
 - **신뢰할 CA는 JVM의 신뢰 저장소로 받는다.** 코드에 인증서 경로를 두지 않는다. 접속 정보는 환경변수로 받고(`.env.example`), 비밀값을 코드나 파일에 적지 않는다.
-- 진입점(`*Main`)과 레지스트리 어댑터(`RegistrySchemas`)는 커버리지에서 뺐다. 실제 클러스터에서 메인 레포의 e2e가 검증한다. 판정 로직을 여기에 넣지 않는다.
+- **ClickHouse 전달은 적어도 한 번이다.** 커넥터가 정확히 한 번을 지원하지 않는다. 테이블이 `ReplacingMergeTree(event_count)`라 같은 행이 다시 가도 결과가 같고, 조회는 `FINAL`로 한다(메인 레포 ADR-0009). 컬럼 타입은 테이블 문장과 행 변환이 같은 함수(`ClickHouseTables.columnType`)에서 받는다.
+- 진입점(`*Main`)과 레지스트리 어댑터(`RegistrySchemas`), ClickHouse 어댑터(`ClickHouseSinks`)는 커버리지에서 뺐다. 실제 클러스터에서 메인 레포의 e2e가 검증한다. 판정 로직을 여기에 넣지 않는다.
 - `.harness.lock`에 적힌 파일(`.claude/`, `CONSTRAINTS.md`, CI 워크플로, `lefthook.yml`)은 메인 레포에서 배포된 것이다. 여기서 고치지 않는다.
