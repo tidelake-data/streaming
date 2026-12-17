@@ -10,10 +10,10 @@ Kafka의 이벤트를 Iceberg 테이블로 옮기고(bronze) 믿고 쓸 수 있�
 | `gradle/libs.versions.toml` | 의존성 버전(한 곳) |
 | `buildSrc/` | 모든 모듈의 공통 빌드 규칙: Java 버전, 포맷, Error Prone, 테스트, 커버리지 하한 |
 | `libs/serialization/` | 계약 스키마와 테이블 정의(`tables.toml`, 빌드 때 받는다), 레지스트리 전송 형식의 읽기·쓰기, 격리 레코드, 레지스트리 조회. 테스트 픽스처로 계약의 예시와 가짜 레지스트리를 내준다 |
-| `libs/connectors/` | Kafka·카탈로그 접속 설정, 격리 토픽(DLQ) sink, 계약에서 테이블 컬럼 만들기, 테이블 준비, 계약에서 ClickHouse 테이블 문장 만들기 |
+| `libs/connectors/` | Kafka·카탈로그 접속 설정, 격리 토픽(DLQ) sink, 계약에서 테이블 컬럼 만들기, 테이블 준비, 계약에서 ClickHouse 테이블 문장과 행 만들기, ClickHouse 테이블 준비와 sink |
 | `jobs/bronze-behavior/` | 행동 이벤트를 `bronze.behavior_events`에 그대로 쌓는 잡. 읽지 못한 메시지는 격리 토픽으로 보낸다 |
 | `jobs/silver-behavior/` | `bronze.behavior_events`를 이어 읽어 규칙 위반과 지연을 격리하고 중복을 걸러 `silver.behavior_events`에 쌓는 잡 |
-| `jobs/gold-behavior/` | `silver.behavior_events`를 이어 읽어 `gold`의 세 테이블(종류·플랫폼별 건수, 상품별 활동, 세션 요약)을 집계하는 잡. 같은 행을 Iceberg와 ClickHouse로 보낸다. 진입점과 ClickHouse 접속은 아직 없다(변경 005에서 더한다) |
+| `jobs/gold-behavior/` | `silver.behavior_events`를 이어 읽어 `gold`의 세 테이블(종류·플랫폼별 건수, 상품별 활동, 세션 요약)을 집계하는 잡. 같은 행을 Iceberg와 ClickHouse로 보낸다 |
 | `jobs/<잡>/…/rule/` | Flink를 모르는 판정·변환 로직 |
 | `jobs/<잡>/…/function/` | Flink 연산자와 변환 어댑터 |
 | `contracts.lock` | 맞추는 `contracts`의 버전과 커밋 |
@@ -52,5 +52,6 @@ python3 .claude/harness/check.py   # 하네스 배포 파일이 고쳐지지 않
 - **경고는 오류다.** 억제(`@SuppressWarnings`)는 가장 좁은 범위에 사유와 함께 둔다.
 - **Kafka 클라이언트는 커넥터가 정한 버전만 쓴다.** 레지스트리 클라이언트가 끌고 오는 Confluent 판은 제외해 뒀다. 의존성을 추가할 때 jar에 다른 버전이 들어가지 않는지 본다.
 - **신뢰할 CA는 JVM의 신뢰 저장소로 받는다.** 코드에 인증서 경로를 두지 않는다. 접속 정보는 환경변수로 받고(`.env.example`), 비밀값을 코드나 파일에 적지 않는다.
-- 진입점(`*Main`)과 레지스트리 어댑터(`RegistrySchemas`)는 커버리지에서 뺐다. 실제 클러스터에서 메인 레포의 e2e가 검증한다. 판정 로직을 여기에 넣지 않는다.
+- **ClickHouse 전달은 적어도 한 번이다.** 커넥터가 정확히 한 번을 지원하지 않는다. 테이블이 `ReplacingMergeTree(event_count)`라 같은 행이 다시 가도 결과가 같고, 조회는 `FINAL`로 한다(메인 레포 ADR-0009). 컬럼 타입은 테이블 문장과 행 변환이 같은 함수(`ClickHouseTables.columnType`)에서 받는다.
+- 진입점(`*Main`)과 레지스트리 어댑터(`RegistrySchemas`), ClickHouse 어댑터(`ClickHouseSinks`)는 커버리지에서 뺐다. 실제 클러스터에서 메인 레포의 e2e가 검증한다. 판정 로직을 여기에 넣지 않는다.
 - `.harness.lock`에 적힌 파일(`.claude/`, `CONSTRAINTS.md`, CI 워크플로, `lefthook.yml`)은 메인 레포에서 배포된 것이다. 여기서 고치지 않는다.
