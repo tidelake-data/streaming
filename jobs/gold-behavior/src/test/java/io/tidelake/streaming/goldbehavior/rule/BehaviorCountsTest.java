@@ -50,7 +50,12 @@ class BehaviorCountsTest {
   @DisplayName("[GOLD-R8] 구간 12:00의 상태는 구간의 끝 + 허용 기간 1시간 + 순서 어긋남 허용 1분인 13:02까지 들고 있는다")
   void windowStateExpiresAfterLatenessAndOutOfOrderness() {
     Limits limits =
-        new Limits(MINUTE, Duration.ofHours(1), Duration.ofMinutes(90), Duration.ofMinutes(1));
+        new Limits(
+            MINUTE,
+            Duration.ofHours(1),
+            Duration.ofMinutes(90),
+            Duration.ofDays(1),
+            Duration.ofMinutes(1));
 
     assertThat(Windows.expiresAt(NOON.toEpochMilli(), limits))
         .isEqualTo(NOON.plus(Duration.ofMinutes(62)).toEpochMilli());

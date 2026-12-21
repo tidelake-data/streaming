@@ -95,6 +95,7 @@ class SessionFunnelsTest {
             Duration.ofMinutes(1),
             Duration.ofHours(1),
             Duration.ofMinutes(90),
+            Duration.ofDays(1),
             Duration.ofMinutes(1));
 
     assertThat(SessionFunnels.expiresAt(NOON.toEpochMilli(), limits))

@@ -50,6 +50,7 @@ class GoldBehaviorTopologyTest {
           Duration.ofMinutes(1),
           Duration.ofHours(1),
           Duration.ofMinutes(90),
+          Duration.ofDays(1),
           Duration.ofMinutes(1));
   // 주기를 짧게 둬서 실행 도중에도 값이 나가게 한다.
   static final GoldBehaviorTopology.Settings SETTINGS =

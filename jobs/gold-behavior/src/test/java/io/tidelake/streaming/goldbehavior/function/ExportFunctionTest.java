@@ -33,6 +33,7 @@ class ExportFunctionTest {
           Duration.ofMinutes(1),
           Duration.ofHours(1),
           Duration.ofMinutes(90),
+          Duration.ofDays(1),
           Duration.ofMinutes(1));
   private static final Duration EXPORT_INTERVAL = Duration.ofSeconds(5);
 
@@ -57,7 +58,8 @@ class ExportFunctionTest {
               new ExportFunction<CountKey, Tuple2<CountKey, Long>, Long>(
                   partial -> partial.f1,
                   Long::sum,
-                  (key, partial) -> Windows.expiresAt(key.windowStartMs(), LIMITS),
+                  ExportFunction.Lifetime.until(
+                      (key, partial) -> Windows.expiresAt(key.windowStartMs(), LIMITS)),
                   Types.LONG,
                   EXPORT_INTERVAL),
               partial -> partial.f0,
@@ -181,6 +183,7 @@ class ExportFunctionTest {
     private static final Instant HALF_PAST = NOON.plus(Duration.ofMinutes(30));
     private static final long EXPIRY_OF_HALF_PAST =
         Instant.parse("2026-12-15T14:01:00Z").toEpochMilli();
+    private static final long DAY_MS = Duration.ofDays(1).toMillis();
 
     private KeyedOneInputStreamOperatorTestHarness<
             String, BehaviorEvent, Tuple2<String, SessionSummary>>
@@ -193,7 +196,9 @@ class ExportFunctionTest {
               new ExportFunction<String, BehaviorEvent, SessionSummary>(
                   SessionFunnels::of,
                   SessionFunnels::merge,
-                  (key, event) -> SessionFunnels.expiresAt(event.arrivedAtMs(), LIMITS),
+                  new ExportFunction.Lifetime<>(
+                      (key, event) -> SessionFunnels.expiresAt(event.arrivedAtMs(), LIMITS),
+                      LIMITS.sessionMemory()),
                   GoldTypes.SESSION_SUMMARY,
                   EXPORT_INTERVAL),
               BehaviorEvent::sessionId,
@@ -240,6 +245,45 @@ class ExportFunctionTest {
       harness.processWatermark(new Watermark(EXPIRY_OF_HALF_PAST - 1));
       assertThat(harness.numKeyedStateEntries()).isPositive();
       harness.processWatermark(new Watermark(EXPIRY_OF_HALF_PAST));
+
+      // 요약은 없고 "끝났다"는 기억 하나만 남는다.
+      assertThat(harness.numKeyedStateEntries()).isEqualTo(1);
+      assertThat(harness.numEventTimeTimers()).isEqualTo(1);
+    }
+
+    @Test
+    @DisplayName("[GOLD-R4] 끝난 세션의 번호로 이벤트가 다시 오면 새 행을 만들지 않고 지표로 센다")
+    void dropsAndCountsAnEventOfAClosedSession() throws Exception {
+      process(arrivedAt(view("p", "s", NOON), NOON));
+      harness.processWatermark(new Watermark(EXPIRY_OF_NOON));
+      Instant later = NOON.plus(Duration.ofHours(2));
+
+      process(arrivedAt(click("p", "s", later), later));
+      harness.setProcessingTime(5_000);
+
+      assertThat(harness.extractOutputValues())
+          .containsExactly(
+              Tuple2.of(
+                  "s",
+                  new SessionSummary(
+                      1,
+                      NOON.toEpochMilli(),
+                      NOON.toEpochMilli(),
+                      NOON.toEpochMilli(),
+                      null,
+                      null)));
+      assertThat(Harnesses.count(metrics, "expired")).isEqualTo(1);
+    }
+
+    @Test
+    @DisplayName("[GOLD-R8] 끝난 세션의 기억은 기억 기간(하루) 바로 앞까지 남고, 기간에 닿으면 없다")
+    void forgetsAClosedSessionAfterTheMemoryPeriod() throws Exception {
+      process(arrivedAt(view("p", "s", NOON), NOON));
+      harness.processWatermark(new Watermark(EXPIRY_OF_NOON));
+
+      harness.processWatermark(new Watermark(EXPIRY_OF_NOON + DAY_MS - 1));
+      assertThat(harness.numKeyedStateEntries()).isEqualTo(1);
+      harness.processWatermark(new Watermark(EXPIRY_OF_NOON + DAY_MS));
 
       assertThat(harness.numKeyedStateEntries()).isZero();
       assertThat(harness.numEventTimeTimers()).isZero();

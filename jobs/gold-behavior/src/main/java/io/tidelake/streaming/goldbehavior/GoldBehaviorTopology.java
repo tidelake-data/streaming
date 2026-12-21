@@ -144,7 +144,9 @@ final class GoldBehaviorTopology {
                 new ExportFunction<String, BehaviorEvent, SessionSummary>(
                     SessionFunnels::of,
                     SessionFunnels::merge,
-                    (session, event) -> SessionFunnels.expiresAt(event.arrivedAtMs(), limits),
+                    new ExportFunction.Lifetime<>(
+                        (session, event) -> SessionFunnels.expiresAt(event.arrivedAtMs(), limits),
+                        limits.sessionMemory()),
                     GoldTypes.SESSION_SUMMARY,
                     settings.exportInterval()),
                 GoldTypes.keyed(Types.STRING, GoldTypes.SESSION_SUMMARY))
@@ -186,7 +188,8 @@ final class GoldBehaviorTopology {
             new ExportFunction<K, Tuple2<K, A>, A>(
                 partial -> partial.f1,
                 aggregation.merge(),
-                (key, partial) -> Windows.expiresAt(key.windowStartMs(), limits),
+                ExportFunction.Lifetime.until(
+                    (key, partial) -> Windows.expiresAt(key.windowStartMs(), limits)),
                 aggregation.sumType(),
                 settings.exportInterval()),
             valueType)

@@ -46,6 +46,7 @@ class GoldBehaviorConfigTest {
                     Duration.ofMinutes(1),
                     Duration.ofHours(1),
                     Duration.ofMinutes(90),
+                    Duration.ofDays(1),
                     Duration.ofMinutes(1)),
                 Duration.ofSeconds(1),
                 Duration.ofSeconds(5),
@@ -62,6 +63,7 @@ class GoldBehaviorConfigTest {
     env.put("WINDOW_SECONDS", "300");
     env.put("LATENESS_SECONDS", "7200");
     env.put("SESSION_RETENTION_SECONDS", "9000");
+    env.put("SESSION_MEMORY_SECONDS", "172800");
     env.put("OUT_OF_ORDERNESS_SECONDS", "120");
     env.put("PARTIAL_INTERVAL_SECONDS", "2");
     env.put("EXPORT_INTERVAL_SECONDS", "10");
@@ -79,6 +81,7 @@ class GoldBehaviorConfigTest {
                     Duration.ofMinutes(5),
                     Duration.ofHours(2),
                     Duration.ofMinutes(150),
+                    Duration.ofDays(2),
                     Duration.ofMinutes(2)),
                 Duration.ofSeconds(2),
                 Duration.ofSeconds(10),

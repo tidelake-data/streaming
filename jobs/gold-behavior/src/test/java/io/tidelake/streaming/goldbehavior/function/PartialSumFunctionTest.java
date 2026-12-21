@@ -31,6 +31,7 @@ class PartialSumFunctionTest {
           Duration.ofMinutes(1),
           Duration.ofHours(1),
           Duration.ofMinutes(90),
+          Duration.ofDays(1),
           Duration.ofMinutes(1));
   private static final ProductKey KEY = new ProductKey(NOON.toEpochMilli(), "p");
   // 구간 12:00의 끝(12:01) + 허용 기간 1시간 + 순서 어긋남 허용 1분.

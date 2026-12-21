@@ -89,6 +89,7 @@ record GoldBehaviorConfig(
                 seconds(env, "WINDOW_SECONDS", 60),
                 seconds(env, "LATENESS_SECONDS", 3600),
                 seconds(env, "SESSION_RETENTION_SECONDS", 5400),
+                seconds(env, "SESSION_MEMORY_SECONDS", 86_400),
                 seconds(env, "OUT_OF_ORDERNESS_SECONDS", 60)),
             seconds(env, "PARTIAL_INTERVAL_SECONDS", 1),
             seconds(env, "EXPORT_INTERVAL_SECONDS", 5),
