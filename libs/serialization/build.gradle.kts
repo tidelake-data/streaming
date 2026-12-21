@@ -26,9 +26,12 @@ fun fetchContracts(name: String, tree: String, into: String) =
 val fetchContractSchemas = fetchContracts("fetchContractSchemas", "schemas", "contract-schemas")
 // 계약의 예시 메시지는 생산자·소비자 테스트의 공통 입력이다. 테스트 픽스처로 다른 모듈에 내준다.
 val fetchContractExamples = fetchContracts("fetchContractExamples", "examples", "contract-examples")
+// 테이블과 스키마의 연결, 테이블의 키(tables.toml).
+val fetchContractTables = fetchContracts("fetchContractTables", "tables.toml", "contract-tables")
 
 sourceSets.main {
     resources.srcDir(files(layout.buildDirectory.dir("generated/contract-schemas")).builtBy(fetchContractSchemas))
+    resources.srcDir(files(layout.buildDirectory.dir("generated/contract-tables")).builtBy(fetchContractTables))
 }
 
 sourceSets.testFixtures {

@@ -1,3 +1,3 @@
 # 이 레포가 맞추는 contracts의 버전. 잡은 이 커밋의 스키마를 빌드 때 받아 쓴다(손으로 다시 정의하지 않는다).
-version = "0.2.0"
-commit = "d36dbc29b2b1dbf95265eeeb018558ade155c0e2"
+version = "0.3.0"
+commit = "0864cc09a6c82689070f7ec0b9cc4b686e9e27b8"
