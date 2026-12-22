@@ -17,7 +17,7 @@ Kafka의 이벤트를 Iceberg 테이블로 옮기고(bronze) 믿고 쓸 수 있�
 | `jobs/<잡>/…/rule/` | Flink를 모르는 판정·변환 로직 |
 | `jobs/<잡>/…/function/` | Flink 연산자와 변환 어댑터 |
 | `contracts.lock` | 맞추는 `contracts`의 버전과 커밋 |
-| `Dockerfile` | 잡 이미지(Flink 2.3.1, Java 17). 잡마다 jar 하나가 `/opt/flink/usrlib/`에 들어간다 |
+| `Dockerfile` | 잡 이미지(Flink 2.3.1, Java 17). 잡마다 jar 하나가 `/opt/flink/usrlib/`에 들어간다. `main`의 커밋마다 `image` 워크플로가 self-hosted 러너에서 빌드해 클러스터 안의 저장소에 `localhost:8444/tidelake/streaming:<커밋>`으로 올린다(메인 레포 ADR-0010) |
 
 ## 명령
 

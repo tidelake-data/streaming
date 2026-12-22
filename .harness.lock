@@ -12,9 +12,10 @@
     ".claude/rules/testing.md": "2bcc974d0055555fdf601d1aa9c7fd05697580cad7c4cf67ac6269520338a2f8",
     ".claude/settings.json": "b69691d2e593e42f1eda82af23dbcc14c8d4d03da97876daacb9c685ed7ced20",
     ".editorconfig": "df242877403589fbddf5c3e09e5de0c4ec7f123ff6cf11a4bfe0cf9428b4acd7",
+    ".github/actionlint.yaml": "5c5db3e0394cf8bab304ce0f14927536be8f8a51934b7d53c21da6f75776cb9a",
     ".github/pull_request_template.md": "094a2552cf823343be60d351eb5f1d9fa2a1cd5c7990bee73bbd1f645d150c69",
     ".github/workflows/checks.yml": "cbb045184bea01fb9d5b569acda60e07662dc6915866edca0f830f655babd808",
-    ".github/workflows/image.yml": "88b9bfc261fe360db1b4732a5b5bb29a584c4a9b915e28e75030a2dafad5ff22",
+    ".github/workflows/image.yml": "30fa000d79d10ad820ff5277a3a0987c0dc2810502e1bbd21af1ee7277778f16",
     "CONSTRAINTS.md": "1e293105ac32e19ec3fa0756c731d5dad88a4a8d77f96062419ae8890fe83413",
     "lefthook.yml": "40c3a9db80da45d98c8675eac3a17e444d8906886360453182156c1f0cd16241"
   },
