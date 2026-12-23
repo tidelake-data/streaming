@@ -9,3 +9,4 @@ RUN mkdir -p /opt/flink/plugins/s3-fs-hadoop \
 COPY --chown=flink:flink jobs/bronze-behavior/build/libs/bronze-behavior.jar /opt/flink/usrlib/bronze-behavior.jar
 COPY --chown=flink:flink jobs/silver-behavior/build/libs/silver-behavior.jar /opt/flink/usrlib/silver-behavior.jar
 COPY --chown=flink:flink jobs/gold-behavior/build/libs/gold-behavior.jar /opt/flink/usrlib/gold-behavior.jar
+COPY --chown=flink:flink jobs/silver-products/build/libs/silver-products.jar /opt/flink/usrlib/silver-products.jar

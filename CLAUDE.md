@@ -13,6 +13,7 @@ Kafka의 이벤트를 Iceberg 테이블로 옮기고(bronze) 믿고 쓸 수 있�
 | `libs/connectors/` | Kafka·카탈로그 접속 설정, 격리 토픽(DLQ) sink, 계약에서 테이블 컬럼 만들기, 테이블 준비, 계약에서 ClickHouse 테이블 문장과 행 만들기, ClickHouse 테이블 준비와 sink |
 | `jobs/bronze-behavior/` | 행동 이벤트를 `bronze.behavior_events`에 그대로 쌓는 잡. 읽지 못한 메시지는 격리 토픽으로 보낸다 |
 | `jobs/silver-behavior/` | `bronze.behavior_events`를 이어 읽어 규칙 위반과 지연을 격리하고 중복을 걸러 `silver.behavior_events`에 쌓는 잡 |
+| `jobs/silver-products/` | 원천 테이블 `products`의 변경 토픽을 읽어 `silver.products`에 상품마다 최신 값 하나를 두는 잡(메인 레포 `CDC`) |
 | `jobs/gold-behavior/` | `silver.behavior_events`를 이어 읽어 `gold`의 세 테이블(종류·플랫폼별 건수, 상품별 활동, 세션 요약)을 집계하는 잡. 같은 행을 Iceberg와 ClickHouse로 보낸다 |
 | `jobs/<잡>/…/rule/` | Flink를 모르는 판정·변환 로직 |
 | `jobs/<잡>/…/function/` | Flink 연산자와 변환 어댑터 |

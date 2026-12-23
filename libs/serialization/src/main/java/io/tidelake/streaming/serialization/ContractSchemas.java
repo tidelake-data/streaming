@@ -9,7 +9,14 @@ import org.apache.avro.Schema;
 public final class ContractSchemas {
   private static final String BEHAVIOR = "/contracts/schemas/avro/commerce/behavior/";
 
+  private static final String CDC = "/contracts/schemas/avro/commerce/cdc/";
+
   private ContractSchemas() {}
+
+  /** 원천 테이블 products의 변경 레코드(토픽 commerce.cdc.products.v1, CDC-R3). */
+  public static Schema productChange() {
+    return load(CDC + "ProductChange.avsc");
+  }
 
   /** 행동 이벤트(토픽 commerce.behavior.v1). */
   public static Schema userBehaviorEvent() {
