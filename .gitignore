@@ -1,5 +1,7 @@
 .gradle/
 build/
+# IDE의 Java 확장이 만드는 빌드 산출물
+bin/
 .idea/
 *.iml
 .DS_Store
