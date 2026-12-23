@@ -101,6 +101,26 @@ class ConfluentWireTest {
   }
 
   @Test
+  @DisplayName("[BRONZE-R8] 쓰는 쪽이 새 필드를 붙여 보내도 읽히고, 아는 필드의 값은 그대로다")
+  void readsAMessageWithAFieldTheReaderDoesNotKnow() throws IOException {
+    GenericRecord view = ContractFixtures.view();
+    byte[] value =
+        ConfluentWire.encode(
+            InMemorySchemas.NEWER_BEHAVIOR_ID, NewerContract.of(view, "VIEW", "search"));
+
+    Decoded decoded = decode(value);
+
+    assertThat(decoded).isInstanceOf(Decoded.Event.class);
+    GenericRecord read = ((Decoded.Event) decoded).value();
+    assertThat(read.getSchema()).isEqualTo(READER);
+    for (Schema.Field field : READER.getFields()) {
+      assertThat(String.valueOf(read.get(field.name())))
+          .as(field.name())
+          .isEqualTo(String.valueOf(view.get(field.name())));
+    }
+  }
+
+  @Test
   @DisplayName("[INGEST-R4] 쓰는 쪽의 새 event_type은 UNKNOWN으로 읽힌다")
   void readsNewerEnumSymbolAsUnknown() throws IOException {
     Schema newer =

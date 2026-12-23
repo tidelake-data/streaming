@@ -36,13 +36,35 @@ class BehaviorRulesTest {
     "VIEW,,",
     "CLICK,product-0001,",
     "ADD_TO_CART,product-0001,1",
-    "REMOVE_FROM_CART,product-0001,5",
-    "UNKNOWN,,"
+    "REMOVE_FROM_CART,product-0001,5"
   })
   @DisplayName("[SILVER-R5] 규칙을 지킨 이벤트는 통과한다")
   void acceptsEventsThatFollowTheRules(String type, String product, Integer quantity) {
     assertThat(BehaviorRules.judge(event(type, product, quantity), LIMITS))
         .isEqualTo(Verdict.ACCEPTED);
+  }
+
+  @ParameterizedTest
+  @CsvSource({"UNKNOWN,,", "UNKNOWN,product-0001,", "UNKNOWN,product-0001,2"})
+  @DisplayName("[SILVER-R11] event_type이 UNKNOWN으로 읽힌 이벤트는 UNKNOWN_EVENT_TYPE이다")
+  void quarantinesUnknownEventType(String type, String product, Integer quantity) {
+    Verdict verdict = BehaviorRules.judge(event(type, product, quantity), LIMITS);
+
+    assertThat(reason(verdict)).isEqualTo("UNKNOWN_EVENT_TYPE");
+    assertThat(((Verdict.Quarantined) verdict).detail()).contains("event_type");
+  }
+
+  @Test
+  @DisplayName("[SILVER-R11] 종류를 모르면 다른 규칙보다 먼저 UNKNOWN_EVENT_TYPE으로 판정한다")
+  void unknownEventTypeComesBeforeEveryOtherRule() {
+    Instant longAgo = NOON.minus(Duration.ofHours(2));
+    BehaviorFacts unknownAndLate = new BehaviorFacts("UNKNOWN", null, null, longAgo, NOON);
+    BehaviorFacts unknownAndFuture =
+        new BehaviorFacts("UNKNOWN", null, null, NOON.plus(Duration.ofDays(1)), NOON);
+
+    assertThat(reason(BehaviorRules.judge(unknownAndLate, LIMITS))).isEqualTo("UNKNOWN_EVENT_TYPE");
+    assertThat(reason(BehaviorRules.judge(unknownAndFuture, LIMITS)))
+        .isEqualTo("UNKNOWN_EVENT_TYPE");
   }
 
   @ParameterizedTest
