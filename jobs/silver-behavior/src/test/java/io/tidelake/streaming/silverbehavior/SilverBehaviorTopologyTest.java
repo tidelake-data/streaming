@@ -228,6 +228,28 @@ class SilverBehaviorTopologyTest {
   }
 
   @Test
+  @DisplayName(
+      "[SILVER-R11] 종류를 모르는 이벤트는 silver에 없고 UNKNOWN_EVENT_TYPE으로 격리된다. platform의 UNKNOWN은 들어간다")
+  void quarantinesUnknownEventTypeButKeepsUnknownPlatform() throws Exception {
+    GenericRecord unknownType =
+        ContractFixtures.with(view(id(1), NOON.minusSeconds(1)), "event_type", "UNKNOWN");
+    GenericRecord unknownPlatform =
+        ContractFixtures.with(view(id(2), NOON.minusSeconds(1)), "platform", "UNKNOWN");
+
+    Table table =
+        run(
+            warehouse,
+            List.of(arrivedAtNoon(unknownType, 20L), arrivedAtNoon(unknownPlatform, 21L)));
+
+    assertThat(ids(table)).containsExactly(id(2));
+    List<GenericRecord> records = quarantined();
+    assertThat(records).hasSize(1);
+    assertThat(records.get(0).get("reason").toString()).isEqualTo("UNKNOWN_EVENT_TYPE");
+    assertThat(records.get(0).get("source_offset")).isEqualTo(20L);
+    assertThat(records.get(0).get("job").toString()).isEqualTo("silver-behavior");
+  }
+
+  @Test
   @DisplayName("[SILVER-R2] 같은 event_id가 사이에 다른 이벤트를 두고 세 번 들어와도 silver에는 한 행이다")
   void keepsOneRowForARepeatedEvent() throws Exception {
     GenericRecord repeated = view(id(1), NOON.minusSeconds(3));

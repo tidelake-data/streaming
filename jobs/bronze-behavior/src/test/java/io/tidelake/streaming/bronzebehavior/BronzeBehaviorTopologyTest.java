@@ -13,6 +13,7 @@ import io.tidelake.streaming.serialization.ContractFixtures;
 import io.tidelake.streaming.serialization.ContractSchemas;
 import io.tidelake.streaming.serialization.Decoded;
 import io.tidelake.streaming.serialization.InMemorySchemas;
+import io.tidelake.streaming.serialization.NewerContract;
 import java.nio.ByteBuffer;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Path;
@@ -159,6 +160,35 @@ class BronzeBehaviorTopologyTest {
     Record view = byId.get("7f6c1c0e-6b1f-4b0a-9a53-1c2f0d6c1a11");
     assertThat(view.getField("quantity")).isNull();
     assertThat(view.getField("kafka_offset")).isEqualTo(101L);
+  }
+
+  @Test
+  @DisplayName("[BRONZE-R8] 잡보다 새 계약으로 쓴 메시지도 격리되지 않고, 아는 필드는 그대로, 새 event_type은 UNKNOWN으로 쌓인다")
+  void appendsMessagesWrittenWithANewerContract() throws Exception {
+    byte[] withNewField =
+        ConfluentWire.encode(
+            InMemorySchemas.NEWER_BEHAVIOR_ID,
+            NewerContract.of(ContractFixtures.view(), "VIEW", "search"));
+    byte[] withNewEventType =
+        ConfluentWire.encode(
+            InMemorySchemas.NEWER_BEHAVIOR_ID,
+            NewerContract.of(ContractFixtures.addToCart(), NewerContract.ADDED_EVENT_TYPE, null));
+
+    Table table = runRaw(List.of(withNewField, withNewEventType));
+
+    Map<Object, Record> byId =
+        read(table).stream().collect(Collectors.toMap(row -> row.getField("event_id"), row -> row));
+    assertThat(byId).hasSize(2);
+    Record view = byId.get("7f6c1c0e-6b1f-4b0a-9a53-1c2f0d6c1a11");
+    assertThat(view.getField("event_type")).isEqualTo("VIEW");
+    assertThat(view.getField("quantity")).isNull();
+    Record cart = byId.get("0b0e2f9a-3a54-4d53-8c7e-52f6f0a9c2d4");
+    assertThat(cart.getField("event_type")).isEqualTo("UNKNOWN");
+    assertThat(cart.getField("product_id")).isEqualTo("product-0042");
+    assertThat(cart.getField("quantity")).isEqualTo(2);
+    assertThat(cart.getField("platform")).isEqualTo("IOS");
+    assertThat(quarantined()).isEmpty();
+    assertThat(table.schema().findField(NewerContract.ADDED_FIELD)).isNull();
   }
 
   @Test
