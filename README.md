@@ -6,6 +6,8 @@ Kafka의 이벤트를 Iceberg 테이블로 옮기는 Flink 잡을 둔다. [tidel
 Kafka ──→ bronze-behavior ──→ silver-behavior ──→ gold-behavior ──┬→ Iceberg gold 테이블 3개
               │ 원본 그대로       │ 거르고 중복 제거     │ 집계       └→ ClickHouse(같은 행)
               └→ 격리 토픽        └→ 격리 토픽
+
+Kafka(원천 DB의 변경) ──→ silver-products ──→ Iceberg silver.products(상품마다 한 행)
 ```
 
 ## 잡
@@ -14,6 +16,7 @@ Kafka ──→ bronze-behavior ──→ silver-behavior ──→ gold-behavio
 | --- | --- | --- | --- |
 | `bronze-behavior` | Kafka `commerce.behavior.v1` | `bronze.behavior_events` | 값을 바꾸지 않고 그대로 쌓는다. 읽지 못한 메시지는 격리 토픽으로 보내고 계속 돈다 |
 | `silver-behavior` | `bronze.behavior_events` | `silver.behavior_events` | 규칙 위반, 지연, 미래 시각, 모르는 이벤트 종류를 사유와 함께 격리하고 중복을 거른다 |
+| `silver-products` | Kafka `commerce.cdc.products.v1` | `silver.products` | 원천 테이블 `products`의 삽입·수정·삭제를 받아 상품마다 최신 값 하나를 둔다. 다시 온 옛 변경은 위치 값(LSN)으로 걸러 낸다 |
 | `gold-behavior` | `silver.behavior_events` | `gold`의 세 테이블 | 1분 구간의 종류·플랫폼별 건수, 상품별 활동, 세션 요약을 집계한다. 같은 행을 Iceberg와 ClickHouse로 보낸다 |
 
 설계에서 지키는 것은 다음과 같다.
