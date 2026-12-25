@@ -4,10 +4,10 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 import io.tidelake.streaming.bronzebehavior.function.DecodeFunction;
-import io.tidelake.streaming.bronzebehavior.function.RawMessage;
 import io.tidelake.streaming.bronzebehavior.rule.BronzeSchema;
 import io.tidelake.streaming.connectors.CollectingDlqSink;
 import io.tidelake.streaming.connectors.IcebergTables;
+import io.tidelake.streaming.connectors.RawMessage;
 import io.tidelake.streaming.serialization.ConfluentWire;
 import io.tidelake.streaming.serialization.ContractFixtures;
 import io.tidelake.streaming.serialization.ContractSchemas;

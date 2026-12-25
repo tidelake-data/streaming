@@ -28,10 +28,15 @@ val fetchContractSchemas = fetchContracts("fetchContractSchemas", "schemas", "co
 val fetchContractExamples = fetchContracts("fetchContractExamples", "examples", "contract-examples")
 // 테이블과 스키마의 연결, 테이블의 키(tables.toml).
 val fetchContractTables = fetchContracts("fetchContractTables", "tables.toml", "contract-tables")
+// 원천 테이블의 토픽·기본 키·컬럼 타입(sources.toml)과 토픽의 스키마(topics.toml).
+val fetchContractSources = fetchContracts("fetchContractSources", "sources.toml", "contract-sources")
+val fetchContractTopics = fetchContracts("fetchContractTopics", "topics.toml", "contract-topics")
 
 sourceSets.main {
     resources.srcDir(files(layout.buildDirectory.dir("generated/contract-schemas")).builtBy(fetchContractSchemas))
     resources.srcDir(files(layout.buildDirectory.dir("generated/contract-tables")).builtBy(fetchContractTables))
+    resources.srcDir(files(layout.buildDirectory.dir("generated/contract-sources")).builtBy(fetchContractSources))
+    resources.srcDir(files(layout.buildDirectory.dir("generated/contract-topics")).builtBy(fetchContractTopics))
 }
 
 sourceSets.testFixtures {

@@ -2,6 +2,7 @@ package io.tidelake.streaming.bronzebehavior.function;
 
 import io.tidelake.streaming.bronzebehavior.model.KafkaPosition;
 import io.tidelake.streaming.bronzebehavior.rule.BronzeRecordMapper;
+import io.tidelake.streaming.connectors.RawMessage;
 import io.tidelake.streaming.serialization.ConfluentWire;
 import io.tidelake.streaming.serialization.ContractSchemas;
 import io.tidelake.streaming.serialization.Decoded;
