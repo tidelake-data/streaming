@@ -1,10 +1,10 @@
 package io.tidelake.streaming.bronzebehavior;
 
 import io.tidelake.streaming.bronzebehavior.function.DecodeFunction;
-import io.tidelake.streaming.bronzebehavior.function.RawMessageDeserializer;
 import io.tidelake.streaming.bronzebehavior.rule.BronzeSchema;
 import io.tidelake.streaming.connectors.DlqSink;
 import io.tidelake.streaming.connectors.IcebergTables;
+import io.tidelake.streaming.connectors.RawMessageDeserializer;
 import io.tidelake.streaming.serialization.ContractSchemas;
 import io.tidelake.streaming.serialization.RegistrySchemas;
 import org.apache.flink.api.common.eventtime.WatermarkStrategy;
