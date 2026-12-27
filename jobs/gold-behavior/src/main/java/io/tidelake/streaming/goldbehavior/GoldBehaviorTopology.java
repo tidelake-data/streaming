@@ -1,5 +1,6 @@
 package io.tidelake.streaming.goldbehavior;
 
+import io.tidelake.streaming.goldbehavior.function.CdcWatermarks;
 import io.tidelake.streaming.goldbehavior.function.ExportFunction;
 import io.tidelake.streaming.goldbehavior.function.GoldRows;
 import io.tidelake.streaming.goldbehavior.function.GoldTypes;
@@ -38,13 +39,20 @@ import org.apache.iceberg.flink.sink.FlinkSink;
 import org.apache.iceberg.flink.source.IcebergSource;
 import org.apache.iceberg.flink.source.StreamingStartingStrategy;
 
-/** silver의 행을 세 갈래로 집계해 gold 테이블과 ClickHouse 사본에 적재한다. 로직은 없다. */
+/**
+ * silver의 행을 네 갈래로 집계해 gold 테이블과 ClickHouse 사본에 적재한다. 넷째 갈래(카테고리)는 bronze의 상품·주문 변경을 함께 읽는다 ({@link
+ * CategoryActivityTopology}, ENRICH-R13). 로직은 없다.
+ */
 final class GoldBehaviorTopology {
   static final String JOB = "gold-behavior";
   static final TableIdentifier SILVER_TABLE = TableIdentifier.of("silver", "behavior_events");
   // 세이브포인트 복원이 이 값에 묶인다. 한번 정하면 바꾸지 않는다.
   static final String SOURCE_UID = "gold-behavior-source";
-  private static final String UID_PREFIX = "gold-behavior-";
+  static final TableIdentifier PRODUCTS_TABLE = TableIdentifier.of("bronze", "cdc_products");
+  static final TableIdentifier ORDERS_TABLE = TableIdentifier.of("bronze", "cdc_orders");
+  static final String PRODUCTS_SOURCE_UID = "gold-behavior-products-source";
+  static final String ORDERS_SOURCE_UID = "gold-behavior-orders-source";
+  static final String UID_PREFIX = "gold-behavior-";
   // 도착 시각 컬럼(SILVER-R9). 워터마크를 여기서 만든다.
   private static final String ARRIVAL_COLUMN = "kafka_timestamp";
 
@@ -53,20 +61,33 @@ final class GoldBehaviorTopology {
    *
    * @param partialInterval 1차 집계가 부분 합을 내보내는 주기(처리 시간)
    * @param exportInterval 바뀐 키의 값을 내보내는 주기(처리 시간, GOLD-R5)
-   * @param buckets 쏠림을 풀 분산 번호의 수(GOLD-R9)
+   * @param buckets 쏠림을 풀 분산 번호의 수(GOLD-R9, ENRICH-R11)
+   * @param correction 상품 판이 늦게 와도 앞서 낸 몫을 고치는 기간(ENRICH-R7)
    */
-  record Settings(Limits limits, Duration partialInterval, Duration exportInterval, int buckets) {}
+  record Settings(
+      Limits limits,
+      Duration partialInterval,
+      Duration exportInterval,
+      int buckets,
+      Duration correction) {}
 
   /** 테이블 하나의 적재 대상: 행의 형식, Iceberg 테이블, ClickHouse 사본으로 가는 sink. */
   record Target(RowType rowType, TableLoader iceberg, Sink<RowData> clickhouse) {}
 
-  record Targets(Target counts, Target products, Target sessions) {}
+  record Targets(Target counts, Target products, Target sessions, Target categories) {}
 
-  /** 구간 집계 하나: 이벤트의 키, 이벤트 하나의 몫, 합치는 방법. */
-  private record Aggregation<K extends WindowKey, A>(
-      SerializableFunction<BehaviorEvent, K> key,
+  /** bronze의 상품·주문 변경 행과 그 형식(ENRICH-R13). */
+  record Cdc(
+      DataStream<RowData> products,
+      RowType productsType,
+      DataStream<RowData> orders,
+      RowType ordersType) {}
+
+  /** 구간 집계 하나: 입력의 분산 번호를 붙인 키, 입력 하나의 몫, 합치는 방법. */
+  record Aggregation<I, K extends WindowKey, A>(
+      SaltedKey<I, K> key,
       TypeInformation<K> keyType,
-      SerializableFunction<BehaviorEvent, A> single,
+      SerializableFunction<I, A> single,
       ReduceFunction<A> merge,
       TypeInformation<A> sumType) {}
 
@@ -88,6 +109,29 @@ final class GoldBehaviorTopology {
         .build();
   }
 
+  /**
+   * bronze의 CDC 테이블을 처음부터 읽고 새 스냅숏을 이어 읽는 source(ENRICH-R13). 워터마크 컬럼은 두지 않는다(입력은 언제나 유휴다, {@link
+   * CdcWatermarks}).
+   */
+  static IcebergSource<RowData> cdcSource(TableLoader table, Duration monitorInterval) {
+    return IcebergSource.forRowData()
+        .tableLoader(table)
+        .streaming(true)
+        .streamingStartingStrategy(StreamingStartingStrategy.TABLE_SCAN_THEN_INCREMENTAL)
+        .monitorInterval(monitorInterval)
+        .build();
+  }
+
+  /** CDC source를 잇는다. 워터마크를 내지 않고 언제나 유휴로 표시해 결합의 워터마크를 붙잡지 않는다(ENRICH-R9). */
+  static DataStream<RowData> readCdc(
+      StreamExecutionEnvironment env,
+      IcebergSource<RowData> source,
+      RowType type,
+      String name,
+      String uid) {
+    return env.fromSource(source, CdcWatermarks.idle(), name, InternalTypeInfo.of(type)).uid(uid);
+  }
+
   static DataStream<RowData> read(
       StreamExecutionEnvironment env, IcebergSource<RowData> source, RowType silverType) {
     // 워터마크는 source가 낸다. 레코드에서 다시 만들지 않는다.
@@ -97,14 +141,18 @@ final class GoldBehaviorTopology {
   }
 
   /**
-   * 읽은 행을 세 갈래(종류·플랫폼별 건수, 상품별 활동, 세션 요약)로 집계해 적재한다.
+   * 읽은 행을 네 갈래(종류·플랫폼별 건수, 상품별 활동, 세션 요약, 카테고리)로 집계해 적재한다.
    *
    * <p>재시작 때 값이 어긋나지 않는 방식(GOLD-R10): silver를 읽은 위치와 집계 상태, Iceberg 커밋이 같은 체크포인트에 묶인다. Iceberg는 키로
    * 고쳐 쓰고(upsert) 커밋한 체크포인트 번호를 스냅숏에 남겨 같은 것을 다시 커밋하지 않는다. ClickHouse 쪽은 적어도 한 번이다: 같은 행이 다시 가도 그
-   * 키에 이벤트를 가장 많이 반영한 행이 남는다(메인 레포 ADR-0009).
+   * 키에 이벤트를 가장 많이 반영한 행이 남는다(메인 레포 ADR-0009). 카테고리 테이블은 내보낸 시각이 가장 큰 행이 남는다(ENRICH-R10).
    */
   static void build(
-      DataStream<RowData> silverRows, RowType silverType, Settings settings, Targets targets) {
+      DataStream<RowData> silverRows,
+      RowType silverType,
+      Cdc cdc,
+      Settings settings,
+      Targets targets) {
     DataStream<BehaviorEvent> events =
         silverRows.map(SilverRows.of(silverType), GoldTypes.EVENT).name("to-event");
     Limits limits = settings.limits();
@@ -114,8 +162,8 @@ final class GoldBehaviorTopology {
         windowed(
             events,
             "counts",
-            new Aggregation<CountKey, Long>(
-                event -> BehaviorCounts.key(event, window),
+            new Aggregation<BehaviorEvent, CountKey, Long>(
+                SaltedKey.byEventId(event -> BehaviorCounts.key(event, window), settings.buckets()),
                 GoldTypes.COUNT_KEY,
                 event -> 1L,
                 Long::sum,
@@ -127,8 +175,9 @@ final class GoldBehaviorTopology {
         windowed(
             events.filter(ProductActivity::hasProduct).name("with-product"),
             "products",
-            new Aggregation<ProductKey, ProductSum>(
-                event -> ProductActivity.key(event, window),
+            new Aggregation<BehaviorEvent, ProductKey, ProductSum>(
+                SaltedKey.byEventId(
+                    event -> ProductActivity.key(event, window), settings.buckets()),
                 GoldTypes.PRODUCT_KEY,
                 ProductActivity::of,
                 ProductActivity::merge,
@@ -136,7 +185,14 @@ final class GoldBehaviorTopology {
             settings);
     load(products, GoldRows.products(columns(targets.products())), "products", targets.products());
 
-    // 세션은 쏠리는 키가 아니다(방문 하나의 이벤트 수는 작다). 분산 번호 없이 바로 묶는다.
+    sessions(events, settings, targets.sessions());
+
+    CategoryActivityTopology.build(events, cdc, settings, targets.categories());
+  }
+
+  /** 세션 요약. 세션은 쏠리는 키가 아니다(방문 하나의 이벤트 수는 작다). 분산 번호 없이 바로 묶는다. */
+  private static void sessions(DataStream<BehaviorEvent> events, Settings settings, Target target) {
+    Limits limits = settings.limits();
     DataStream<Tuple2<String, SessionSummary>> sessions =
         events
             .keyBy(BehaviorEvent::sessionId, Types.STRING)
@@ -152,27 +208,22 @@ final class GoldBehaviorTopology {
                 GoldTypes.keyed(Types.STRING, GoldTypes.SESSION_SUMMARY))
             .uid(UID_PREFIX + "sessions")
             .name("sessions");
-    load(sessions, GoldRows.sessions(columns(targets.sessions())), "sessions", targets.sessions());
+    load(sessions, GoldRows.sessions(columns(target)), "sessions", target);
   }
 
   /**
-   * 구간 집계를 두 단계로 잇는다(쏠림 대응, GOLD-R9).
+   * 구간 집계를 두 단계로 잇는다(쏠림 대응, GOLD-R9, ENRICH-R11).
    *
    * <p>1차는 키에 분산 번호를 붙여 묶고 부분 합을 주기마다 낸다. 2차는 원래 키로 묶어 부분 합을 더하고 바뀐 값을 내보낸다. 한 키에 이벤트가 몰려도 원시 이벤트는
    * 1차의 여러 병렬 작업으로 나뉘고, 2차는 키마다 주기에 분산 번호 수만큼의 부분 합만 받는다.
    */
-  private static <K extends WindowKey, A> DataStream<Tuple2<K, A>> windowed(
-      DataStream<BehaviorEvent> events,
-      String name,
-      Aggregation<K, A> aggregation,
-      Settings settings) {
+  static <I, K extends WindowKey, A> DataStream<Tuple2<K, A>> windowed(
+      DataStream<I> inputs, String name, Aggregation<I, K, A> aggregation, Settings settings) {
     Limits limits = settings.limits();
     TypeInformation<Tuple2<K, A>> valueType =
         GoldTypes.keyed(aggregation.keyType(), aggregation.sumType());
-    return events
-        .keyBy(
-            new SaltedKey<>(aggregation.key(), settings.buckets()),
-            GoldTypes.salted(aggregation.keyType()))
+    return inputs
+        .keyBy(aggregation.key(), GoldTypes.salted(aggregation.keyType()))
         .process(
             new PartialSumFunction<>(
                 aggregation.single(),
@@ -198,7 +249,7 @@ final class GoldBehaviorTopology {
   }
 
   /** 같은 행을 Iceberg 테이블과 ClickHouse 사본 두 곳으로 보낸다. */
-  private static <T> void load(
+  static <T> void load(
       DataStream<T> values, MapFunction<T, RowData> toRow, String name, Target target) {
     DataStream<RowData> rows =
         values.map(toRow, InternalTypeInfo.of(target.rowType())).name(name + "-rows");
@@ -214,7 +265,7 @@ final class GoldBehaviorTopology {
         .name(name + "-clickhouse");
   }
 
-  private static List<String> columns(Target target) {
+  static List<String> columns(Target target) {
     return target.rowType().getFieldNames();
   }
 }

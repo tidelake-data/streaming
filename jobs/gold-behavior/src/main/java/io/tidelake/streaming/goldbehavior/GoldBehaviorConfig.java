@@ -28,9 +28,14 @@ record GoldBehaviorConfig(
    * @param partialInterval 1차 집계가 부분 합을 내보내는 주기
    * @param exportInterval 바뀐 키의 값을 내보내는 주기
    * @param skewBuckets 분산 번호의 수. 0이면 병렬도의 4배를 쓴다
+   * @param correction 상품 판이 늦게 와도 앞서 낸 카테고리 몫을 고치는 기간(ENRICH-R7)
    */
   record Aggregation(
-      Limits limits, Duration partialInterval, Duration exportInterval, int skewBuckets) {}
+      Limits limits,
+      Duration partialInterval,
+      Duration exportInterval,
+      int skewBuckets,
+      Duration correction) {}
 
   /** 병렬도에 맞춘 토폴로지의 설정. */
   GoldBehaviorTopology.Settings settings(int parallelism) {
@@ -39,7 +44,11 @@ record GoldBehaviorConfig(
             ? BUCKETS_PER_PARALLELISM * parallelism
             : aggregation.skewBuckets();
     return new GoldBehaviorTopology.Settings(
-        aggregation.limits(), aggregation.partialInterval(), aggregation.exportInterval(), buckets);
+        aggregation.limits(),
+        aggregation.partialInterval(),
+        aggregation.exportInterval(),
+        buckets,
+        aggregation.correction());
   }
 
   // 분산 번호가 병렬도보다 넉넉해야 몰린 키가 병렬 작업에 고르게 나뉜다(메인 레포 설계 005).
@@ -93,7 +102,8 @@ record GoldBehaviorConfig(
                 seconds(env, "OUT_OF_ORDERNESS_SECONDS", 60)),
             seconds(env, "PARTIAL_INTERVAL_SECONDS", 1),
             seconds(env, "EXPORT_INTERVAL_SECONDS", 5),
-            skewBuckets));
+            skewBuckets,
+            seconds(env, "CORRECTION_SECONDS", 600)));
   }
 
   private static Duration seconds(Map<String, String> env, String name, long fallback) {

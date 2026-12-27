@@ -3,6 +3,7 @@ package io.tidelake.streaming.goldbehavior.rule;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
+import io.tidelake.streaming.connectors.ClickHouseTables;
 import io.tidelake.streaming.serialization.ContractTables;
 import java.util.List;
 import org.apache.iceberg.PartitionSpec;
@@ -23,9 +24,10 @@ class GoldSchemaTest {
       strings = {
         GoldSchema.BEHAVIOR_COUNTS,
         GoldSchema.PRODUCT_ACTIVITY,
-        GoldSchema.SESSION_FUNNEL
+        GoldSchema.SESSION_FUNNEL,
+        GoldSchema.CATEGORY_ACTIVITY
       })
-  @DisplayName("[GOLD-R13] 세 테이블의 컬럼은 계약의 필드와 이름, 순서가 같고 식별자 필드는 계약의 키다")
+  @DisplayName("[GOLD-R13] [ENRICH-R1] 네 테이블의 컬럼은 계약의 필드와 이름, 순서가 같고 식별자 필드는 계약의 키다")
   void columnsAndIdentifiersFollowTheContract(String name) {
     ContractTables.Table contract = ContractTables.table(name);
 
@@ -49,6 +51,26 @@ class GoldSchemaTest {
     assertThat(counts.findType("event_count")).isEqualTo(Types.LongType.get());
     assertThat(products.findType("add_quantity")).isEqualTo(Types.LongType.get());
     assertThat(products.findField("product_id").isRequired()).isTrue();
+  }
+
+  @Test
+  @DisplayName("[ENRICH-R1] [ENRICH-R10] 카테고리 테이블의 ClickHouse 컬럼은 계약과 같고 버전 컬럼은 계약의 emitted_at이다")
+  void categoryTableOnClickHouseFollowsTheContract() {
+    ContractTables.Table contract = ContractTables.table(GoldSchema.CATEGORY_ACTIVITY);
+
+    String statement = ClickHouseTables.createTable(contract, contract.version());
+
+    assertThat(statement)
+        .contains("ENGINE = ReplacingMergeTree(`emitted_at`)")
+        .contains("ORDER BY (`window_start`, `category`)")
+        .contains(
+            "(`window_start` DateTime64(3, 'UTC'), `category` String, `view_count` Int64,"
+                + " `click_count` Int64, `add_to_cart_count` Int64, `add_amount` Int64,"
+                + " `event_count` Int64, `order_count` Int64, `order_amount` Int64,"
+                + " `emitted_at` DateTime64(3, 'UTC'))");
+    assertThat(GoldSchema.partitionSpec(schemaOf(GoldSchema.CATEGORY_ACTIVITY)).fields())
+        .singleElement()
+        .satisfies(field -> assertThat(field.transform().toString()).isEqualTo("day"));
   }
 
   @Test

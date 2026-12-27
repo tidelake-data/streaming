@@ -28,7 +28,8 @@ class GoldBehaviorConfigTest {
   }
 
   @Test
-  @DisplayName("[GOLD-R5] [GOLD-R8] 기본은 구간 1분, 내보내기 주기 5초, 허용 기간 1시간, 세션 보존 1시간 30분, 순서 어긋남 1분이다")
+  @DisplayName(
+      "[GOLD-R5] [GOLD-R8] [ENRICH-R7] 기본은 구간 1분, 내보내기 주기 5초, 허용 기간 1시간, 세션 보존 1시간 30분, 순서 어긋남 1분, 보정 기간 10분이다")
   void readsEverySettingAndDefaults() {
     GoldBehaviorConfig config = GoldBehaviorConfig.fromEnv(env());
 
@@ -50,11 +51,12 @@ class GoldBehaviorConfigTest {
                     Duration.ofMinutes(1)),
                 Duration.ofSeconds(1),
                 Duration.ofSeconds(5),
-                0));
+                0,
+                Duration.ofMinutes(10)));
   }
 
   @Test
-  @DisplayName("[GOLD-R5] [GOLD-R8] 수치는 환경변수로 바꿀 수 있다")
+  @DisplayName("[GOLD-R5] [GOLD-R8] [ENRICH-R7] 수치는 환경변수로 바꿀 수 있다")
   void readsOptionalSettings() {
     Map<String, String> env = env();
     env.put("S3_REGION", "ap-northeast-2");
@@ -68,6 +70,7 @@ class GoldBehaviorConfigTest {
     env.put("PARTIAL_INTERVAL_SECONDS", "2");
     env.put("EXPORT_INTERVAL_SECONDS", "10");
     env.put("SKEW_BUCKETS", "8");
+    env.put("CORRECTION_SECONDS", "1200");
 
     GoldBehaviorConfig config = GoldBehaviorConfig.fromEnv(env);
 
@@ -85,7 +88,8 @@ class GoldBehaviorConfigTest {
                     Duration.ofMinutes(2)),
                 Duration.ofSeconds(2),
                 Duration.ofSeconds(10),
-                8));
+                8,
+                Duration.ofMinutes(20)));
   }
 
   @Test
@@ -100,6 +104,7 @@ class GoldBehaviorConfigTest {
     assertThat(byDefault.exportInterval()).isEqualTo(Duration.ofSeconds(5));
     assertThat(byDefault.partialInterval()).isEqualTo(Duration.ofSeconds(1));
     assertThat(byDefault.limits().window()).isEqualTo(Duration.ofMinutes(1));
+    assertThat(byDefault.correction()).isEqualTo(Duration.ofMinutes(10));
     assertThat(GoldBehaviorConfig.fromEnv(fixed).settings(4).buckets()).isEqualTo(8);
   }
 

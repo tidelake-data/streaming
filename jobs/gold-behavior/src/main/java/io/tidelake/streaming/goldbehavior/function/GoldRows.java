@@ -1,5 +1,7 @@
 package io.tidelake.streaming.goldbehavior.function;
 
+import io.tidelake.streaming.goldbehavior.model.CategoryKey;
+import io.tidelake.streaming.goldbehavior.model.CategorySum;
 import io.tidelake.streaming.goldbehavior.model.CountKey;
 import io.tidelake.streaming.goldbehavior.model.ProductKey;
 import io.tidelake.streaming.goldbehavior.model.ProductSum;
@@ -9,6 +11,7 @@ import java.util.ArrayList;
 import java.util.List;
 import org.apache.flink.api.common.functions.MapFunction;
 import org.apache.flink.api.java.tuple.Tuple2;
+import org.apache.flink.api.java.tuple.Tuple3;
 import org.apache.flink.table.data.GenericRowData;
 import org.apache.flink.table.data.RowData;
 import org.apache.flink.table.data.StringData;
@@ -42,6 +45,32 @@ public final class GoldRows {
     List<SerializableFunction<Tuple2<String, SessionSummary>, Object>> values = new ArrayList<>();
     columns.forEach(column -> values.add(sessionValue(column)));
     return new ToRow<>(values);
+  }
+
+  /** 카테고리 행. 세 번째 값은 내보낸 시각이다(ENRICH-R10). */
+  public static MapFunction<Tuple3<CategoryKey, CategorySum, Long>, RowData> categories(
+      List<String> columns) {
+    List<SerializableFunction<Tuple3<CategoryKey, CategorySum, Long>, Object>> values =
+        new ArrayList<>();
+    columns.forEach(column -> values.add(categoryValue(column)));
+    return new ToRow<>(values);
+  }
+
+  private static SerializableFunction<Tuple3<CategoryKey, CategorySum, Long>, Object> categoryValue(
+      String column) {
+    return switch (column) {
+      case "window_start" -> row -> time(row.f0.windowStartMs());
+      case "category" -> row -> text(row.f0.category());
+      case "view_count" -> row -> row.f1.viewCount();
+      case "click_count" -> row -> row.f1.clickCount();
+      case "add_to_cart_count" -> row -> row.f1.addToCartCount();
+      case "add_amount" -> row -> row.f1.addAmount();
+      case "event_count" -> row -> row.f1.eventCount();
+      case "order_count" -> row -> row.f1.orderCount();
+      case "order_amount" -> row -> row.f1.orderAmount();
+      case "emitted_at" -> row -> time(row.f2);
+      default -> throw unknown(GoldSchema.CATEGORY_ACTIVITY, column);
+    };
   }
 
   private static SerializableFunction<Tuple2<CountKey, Long>, Object> countValue(String column) {

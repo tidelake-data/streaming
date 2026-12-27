@@ -44,12 +44,13 @@ final class GoldTableFixture {
 
   private GoldTableFixture() {}
 
-  /** gold 세 테이블을 만들고 적재 대상을 돌려준다. ClickHouse 자리는 받은 행을 모으는 sink다. */
+  /** gold 네 테이블을 만들고 적재 대상을 돌려준다. ClickHouse 자리는 받은 행을 모으는 sink다. */
   static GoldBehaviorTopology.Targets create(Path warehouse) throws Exception {
     return new GoldBehaviorTopology.Targets(
         target(warehouse, GoldSchema.BEHAVIOR_COUNTS),
         target(warehouse, GoldSchema.PRODUCT_ACTIVITY),
-        target(warehouse, GoldSchema.SESSION_FUNNEL));
+        target(warehouse, GoldSchema.SESSION_FUNNEL),
+        target(warehouse, GoldSchema.CATEGORY_ACTIVITY));
   }
 
   private static GoldBehaviorTopology.Target target(Path warehouse, String name) throws Exception {
@@ -77,27 +78,32 @@ final class GoldTableFixture {
   /** 세 테이블을 조회한 결과. 고쳐 쓴 키도 조회에는 최신 행 하나만 나와야 한다. */
   static Map<String, List<List<Object>>> read(Path warehouse) throws Exception {
     Map<String, List<List<Object>>> tables = new LinkedHashMap<>();
-    try (HadoopCatalog catalog = catalog(warehouse)) {
-      for (String name : TABLES) {
-        Table table = catalog.loadTable(identifier(ContractTables.table(name)));
-        List<List<Object>> rows = new ArrayList<>();
-        try (CloseableIterable<Record> records = IcebergGenerics.read(table).build()) {
-          for (Record record : records) {
-            List<Object> values = new ArrayList<>();
-            // 삭제 파일이 있는 테이블은 레코드 끝에 내부 위치 컬럼이 붙어 나온다. 테이블의 컬럼만 읽는다.
-            for (int i = 0; i < table.schema().columns().size(); i++) {
-              values.add(
-                  record.get(i) instanceof OffsetDateTime time
-                      ? time.toInstant().toEpochMilli()
-                      : record.get(i));
-            }
-            rows.add(values);
-          }
-        }
-        tables.put(name, sorted(rows));
-      }
+    for (String name : TABLES) {
+      tables.put(name, sorted(readTable(warehouse, name)));
     }
     return tables;
+  }
+
+  /** 테이블 하나의 행. 시각은 UTC 밀리초다. */
+  static List<List<Object>> readTable(Path warehouse, String name) throws Exception {
+    try (HadoopCatalog catalog = catalog(warehouse)) {
+      Table table = catalog.loadTable(identifier(ContractTables.table(name)));
+      List<List<Object>> rows = new ArrayList<>();
+      try (CloseableIterable<Record> records = IcebergGenerics.read(table).build()) {
+        for (Record record : records) {
+          List<Object> values = new ArrayList<>();
+          // 삭제 파일이 있는 테이블은 레코드 끝에 내부 위치 컬럼이 붙어 나온다. 테이블의 컬럼만 읽는다.
+          for (int i = 0; i < table.schema().columns().size(); i++) {
+            values.add(
+                record.get(i) instanceof OffsetDateTime time
+                    ? time.toInstant().toEpochMilli()
+                    : record.get(i));
+          }
+          rows.add(values);
+        }
+      }
+      return rows;
+    }
   }
 
   /** 이벤트에서 직접 계산한 세 테이블의 기대 행. 집계 규칙(rule)만 쓰고 연산자는 거치지 않는다. */
@@ -154,7 +160,7 @@ final class GoldTableFixture {
       ContractTables.Table contract = ContractTables.table(name);
       List<String> columns =
           contract.schema().getFields().stream().map(field -> field.name()).toList();
-      int version = columns.indexOf(GoldSchema.EVENT_COUNT);
+      int version = columns.indexOf(contract.version());
       Map<List<Object>, List<Object>> latest = new HashMap<>();
       for (List<Object> received : CollectingRowSink.received(name)) {
         List<Object> key =

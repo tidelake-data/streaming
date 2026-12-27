@@ -14,7 +14,7 @@ Kafka의 이벤트를 Iceberg 테이블로 옮기고(bronze) 믿고 쓸 수 있�
 | `jobs/bronze-behavior/` | 행동 이벤트를 `bronze.behavior_events`에 그대로 쌓는 잡. 읽지 못한 메시지는 격리 토픽으로 보낸다 |
 | `jobs/silver-behavior/` | `bronze.behavior_events`를 이어 읽어 규칙 위반과 지연을 격리하고 중복을 걸러 `silver.behavior_events`에 쌓는 잡 |
 | `jobs/cdc-tables/` | 원천 테이블(상품, 회원, 주문)의 변경 토픽을 읽어 `bronze.cdc_<테이블>`에 레코드마다 한 행을 쌓고 `silver.<테이블>`에 기본 키마다 최신 값 하나를 두는 잡. 테이블은 계약의 `sources.toml`에서 읽는다(메인 레포 `CDC`, `BRONZE`). 해독할 수 없거나 규칙(`rule/ChangeRules`)을 어긴 레코드는 bronze와 silver에 넣지 않고 원본 바이트와 함께 `commerce.cdc.dlq.v1`로 격리한다. 시작할 때 계약에 더해진 null 허용 컬럼을 두 테이블에 더한다(`CDCOPS`) |
-| `jobs/gold-behavior/` | `silver.behavior_events`를 이어 읽어 `gold`의 세 테이블(종류·플랫폼별 건수, 상품별 활동, 세션 요약)을 집계하는 잡. 같은 행을 Iceberg와 ClickHouse로 보낸다 |
+| `jobs/gold-behavior/` | `silver.behavior_events`를 이어 읽어 `gold`의 세 테이블(종류·플랫폼별 건수, 상품별 활동, 세션 요약)을 집계하는 잡. 같은 행을 Iceberg와 ClickHouse로 보낸다. 넷째 갈래(`CategoryActivityTopology`)는 `bronze.cdc_products`, `bronze.cdc_orders`도 이어 읽어 이벤트·주문에 그 시각의 상품 판을 붙이고 `gold.category_activity_1m`을 만든다(메인 레포 `ENRICH`) |
 | `jobs/<잡>/…/rule/` | Flink를 모르는 판정·변환 로직 |
 | `jobs/<잡>/…/function/` | Flink 연산자와 변환 어댑터 |
 | `contracts.lock` | 맞추는 `contracts`의 버전과 커밋 |
@@ -49,12 +49,14 @@ python3 .claude/harness/check.py   # 하네스 배포 파일이 고쳐지지 않
 - **gold의 구간 집계는 두 단계다.** 1차는 키에 분산 번호(`event_id`에서 만든다)를 붙여 묶는다. 한 키에 몰리는 집계를 원래 키로 바로 묶지 않는다.
 - **끝난 세션은 다시 열지 않는다.** 세션의 상태를 지울 때 그 번호를 기억 기간(기본 하루) 동안 남기고, 그동안 같은 번호로 온 이벤트는 집계에 넣지 않고 `expired` 지표로 센다. 새 행이 앞서 나간 행을 작은 값으로 덮어쓰면 Iceberg와 ClickHouse가 어긋나기 때문이다.
 - **gold 테이블의 컬럼과 키는 계약(`tables.toml`)에서 만든다.** Iceberg는 키를 식별자 필드로 두고 고쳐 쓴다(쓰는 병렬도 1). `tables.toml`은 이 파일이 쓰는 모양만 읽으므로 계약에 새 모양의 줄이 생기면 `ContractTables`를 같이 고친다.
+- **상품 정보는 이벤트 시각 기준으로 붙인다.** 시각 T의 판은 `bronze.cdc_products`의 삭제가 아닌 레코드 가운데 `updated_at` ≤ T이고 `source_lsn`이 가장 큰 것이다(`rule/ProductVersions`). 도착 순서에 기대지 않고, 판이 늦게 닿으면 보정 기간(`CORRECTION_SECONDS`, 기본 10분) 안에서 옛 카테고리의 몫을 빼고 새 카테고리에 더한다. 그래서 카테고리 테이블의 값은 줄 수 있다.
+- **CDC 입력은 워터마크를 내지 않고 언제나 유휴다**(`function/CdcWatermarks`). 결합의 워터마크는 이벤트에서만 온다. CDC 입력이 워터마크를 내면 변경이 드문 동안 결합과 집계의 상태가 지워지지 않는다. silver source에 split이 없는 병렬 작업이 있으면 그 작업이 워터마크를 붙잡는다(지금 병렬도 1에서는 생기지 않는다).
 - **`rule/`과 `model/`은 Flink와 Kafka를 모른다.** `ArchitectureTest`가 지킨다.
 - **source, sink, 상태가 있는 연산자의 `uid`를 바꾸지 않는다.** 세이브포인트 복원이 그 값에 묶인다.
 - **컴파일러는 JDK 21로 돌고 결과물은 Java 17이다.** Error Prone이 JDK 21을 요구하고 Flink 이미지는 Java 17이다. Java 17에 없는 API는 컴파일되지 않는다.
 - **경고는 오류다.** 억제(`@SuppressWarnings`)는 가장 좁은 범위에 사유와 함께 둔다.
 - **Kafka 클라이언트는 커넥터가 정한 버전만 쓴다.** 레지스트리 클라이언트가 끌고 오는 Confluent 판은 제외해 뒀다. 의존성을 추가할 때 jar에 다른 버전이 들어가지 않는지 본다.
 - **신뢰할 CA는 JVM의 신뢰 저장소로 받는다.** 코드에 인증서 경로를 두지 않는다. 접속 정보는 환경변수로 받고(`.env.example`), 비밀값을 코드나 파일에 적지 않는다.
-- **ClickHouse 전달은 적어도 한 번이다.** 커넥터가 정확히 한 번을 지원하지 않는다. 테이블이 `ReplacingMergeTree(event_count)`라 같은 행이 다시 가도 결과가 같고, 조회는 `FINAL`로 한다(메인 레포 ADR-0009). 컬럼 타입은 테이블 문장과 행 변환이 같은 함수(`ClickHouseTables.columnType`)에서 받는다.
+- **ClickHouse 전달은 적어도 한 번이다.** 커넥터가 정확히 한 번을 지원하지 않는다. 테이블이 `ReplacingMergeTree(<버전 컬럼>)`라 같은 행이 다시 가도 결과가 같고, 조회는 `FINAL`로 한다(메인 레포 ADR-0009). 버전 컬럼은 계약 `tables.toml`의 `version`이고 없으면 `event_count`다(`ContractTables`). 값이 줄 수 있는 `gold.category_activity_1m`은 내보낸 처리 시각 `emitted_at`이다(`function/EmittedAt`). 컬럼 타입은 테이블 문장과 행 변환이 같은 함수(`ClickHouseTables.columnType`)에서 받는다.
 - 진입점(`*Main`)과 레지스트리 어댑터(`RegistrySchemas`), ClickHouse 어댑터(`ClickHouseSinks`)는 커버리지에서 뺐다. 실제 클러스터에서 메인 레포의 e2e가 검증한다. 판정 로직을 여기에 넣지 않는다.
 - `.harness.lock`에 적힌 파일(`.claude/`, `CONSTRAINTS.md`, CI 워크플로, `lefthook.yml`)은 메인 레포에서 배포된 것이다. 여기서 고치지 않는다.

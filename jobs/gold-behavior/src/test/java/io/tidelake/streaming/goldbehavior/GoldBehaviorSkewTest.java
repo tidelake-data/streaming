@@ -63,11 +63,13 @@ class GoldBehaviorSkewTest {
         env.fromData(
             events.stream().map(SilverTableFixture::row).toList(), InternalTypeInfo.of(silverType)),
         silverType,
+        CdcBronzeTableFixture.empty(env),
         new GoldBehaviorTopology.Settings(
             GoldBehaviorTopologyTest.LIMITS,
             Duration.ofMillis(20),
             Duration.ofMillis(50),
-            4 * PARALLELISM),
+            4 * PARALLELISM,
+            Duration.ofMinutes(10)),
         targets);
 
     JobID job = env.execute("gold-behavior-skew-test").getJobID();
@@ -88,5 +90,68 @@ class GoldBehaviorSkewTest {
                 .mapToLong(row -> (Long) row.get(8))
                 .sum())
         .isEqualTo(EVENTS / 2);
+  }
+
+  @Test
+  @DisplayName("[ENRICH-R11] 상품 하나가 10,000건의 50%를 차지해도 결합 연산자에서 가장 많이 받은 병렬 작업의 입력은 평균의 2배 이하다")
+  void aHotProductDoesNotOverloadOneJoinSubtask() throws Exception {
+    List<BehaviorEvent> events = new ArrayList<>();
+    for (int i = 0; i < EVENTS; i++) {
+      String product = i % 2 == 0 ? "product-hot" : "product-" + (i % 199);
+      events.add(view(product, "session-" + (i % 500), NOON.plusSeconds(i % 300)));
+    }
+    List<CdcBronzeTableFixture.ProductChange> products = productVersions();
+    CollectingRowSink.clear();
+    GoldBehaviorTopology.Targets targets = GoldTableFixture.create(warehouse);
+    StreamExecutionEnvironment env = StreamExecutionEnvironment.getExecutionEnvironment();
+    env.setParallelism(PARALLELISM);
+    RowType silverType = SilverTableFixture.rowType();
+    int buckets = 4 * PARALLELISM;
+    GoldBehaviorTopology.build(
+        env.fromData(
+            events.stream().map(SilverTableFixture::row).toList(), InternalTypeInfo.of(silverType)),
+        silverType,
+        CdcBronzeTableFixture.streams(env, products, List.of()),
+        new GoldBehaviorTopology.Settings(
+            GoldBehaviorTopologyTest.LIMITS,
+            Duration.ofMillis(20),
+            Duration.ofMillis(50),
+            buckets,
+            Duration.ofMinutes(10)),
+        targets);
+
+    JobID job = env.execute("gold-behavior-enrich-skew-test").getJobID();
+
+    List<Long> inputs =
+        REPORTER.findOperatorMetricGroups(job, "categories-join").stream()
+            .map(group -> ((Counter) REPORTER.getMetricsByGroup(group).get("numRecordsIn")))
+            .map(Counter::getCount)
+            .toList();
+    // 이벤트 전부와 분산 번호마다 복제된 판.
+    long total = EVENTS + (long) products.size() * buckets;
+    assertThat(inputs).hasSize(PARALLELISM);
+    assertThat(inputs.stream().mapToLong(Long::longValue).sum()).isEqualTo(total);
+    long average = total / PARALLELISM;
+    assertThat(inputs).allSatisfy(input -> assertThat(input).isLessThanOrEqualTo(2 * average));
+    // 나눠 붙여도 값은 맞다: 몰린 상품의 카테고리 HOT의 이벤트 수 합이 5,000이다.
+    assertThat(
+            CategoryExpectations.read(warehouse).stream()
+                .filter(row -> row.get(1).equals("HOT"))
+                .mapToLong(row -> (Long) row.get(6))
+                .sum())
+        .isEqualTo(EVENTS / 2);
+  }
+
+  /** 몰린 상품(카테고리 HOT)과 나머지 199개의 판 하나씩. */
+  private static List<CdcBronzeTableFixture.ProductChange> productVersions() {
+    List<CdcBronzeTableFixture.ProductChange> products = new ArrayList<>();
+    products.add(
+        CdcBronzeTableFixture.product("product-hot", "HOT", 100, NOON.minusSeconds(60), 1));
+    for (int p = 0; p < 199; p++) {
+      products.add(
+          CdcBronzeTableFixture.product(
+              "product-" + p, "C" + (p % 5), 100, NOON.minusSeconds(60), 2 + p));
+    }
+    return products;
   }
 }
