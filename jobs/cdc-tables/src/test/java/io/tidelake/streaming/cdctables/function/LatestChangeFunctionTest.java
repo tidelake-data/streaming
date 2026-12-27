@@ -3,6 +3,7 @@ package io.tidelake.streaming.cdctables.function;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
+import io.tidelake.streaming.cdctables.CdcSchemas;
 import io.tidelake.streaming.cdctables.Changes;
 import io.tidelake.streaming.connectors.RawMessage;
 import io.tidelake.streaming.serialization.InMemorySchemas;
@@ -31,8 +32,10 @@ class LatestChangeFunctionTest {
 
   private final RowType bronzeType = FlinkSchemaUtil.convert(Changes.PRODUCTS.bronzeSchema());
   private final RowType silverType = FlinkSchemaUtil.convert(Changes.PRODUCTS.silverSchema());
+  private static final DecodeFunction.DlqRoute ROUTE =
+      new DecodeFunction.DlqRoute(CdcSchemas.DLQ_TOPIC, "cdc-tables");
   private final DecodeFunction function =
-      new DecodeFunction(InMemorySchemas.factory(), Changes.PRODUCTS, bronzeType, silverType);
+      new DecodeFunction(CdcSchemas.factory(), Changes.PRODUCTS, bronzeType, silverType, ROUTE);
   private OneInputStreamOperatorTestHarness<RowData, RowData> decode;
   private KeyedOneInputStreamOperatorTestHarness<String, RowData, RowData> latest;
 
@@ -138,15 +141,32 @@ class LatestChangeFunctionTest {
   }
 
   @Test
-  @DisplayName("[CDC-R7] 읽지 못하는 값은 건너뛰지 않고 잡을 실패시킨다")
-  void undecodableValueFails() {
-    assertThatThrownBy(() ->
-            decode.processElement(
-                new StreamRecord<>(
-                    RawMessage.toRow(null, new byte[] {9, 9, 9}, 0, 0L, Changes.KAFKA_TIME))))
-        .isInstanceOf(IllegalStateException.class)
-        .hasMessageContaining("undecodable")
-        .hasMessageContaining("products");
+  @DisplayName("[CDCOPS-R1] 읽지 못하는 값은 잡을 실패시키지 않고 bronze와 silver 대신 격리 출력으로 나간다")
+  void undecodableValueGoesToQuarantine() throws Exception {
+    decode.processElement(
+        new StreamRecord<>(
+            RawMessage.toRow(null, new byte[] {9, 9, 9}, 0, 0L, Changes.KAFKA_TIME)));
+
+    assertThat(decode.extractOutputValues()).isEmpty();
+    assertThat(lastSilver()).isNull();
+    assertThat(decode.getSideOutput(DecodeFunction.QUARANTINE)).hasSize(1);
+  }
+
+  @Test
+  @DisplayName("[CDCOPS-R1] 격리 레코드의 스키마가 격리 토픽 주제에 등록돼 있지 않으면 연산자가 시작하지 않는다")
+  void unregisteredQuarantineSchemaRefusesToStart() throws Exception {
+    // 공용 가짜 레지스트리는 행동 이벤트의 격리 주제만 안다.
+    DecodeFunction unregistered =
+        new DecodeFunction(
+            InMemorySchemas.factory(), Changes.PRODUCTS, bronzeType, silverType, ROUTE);
+    OneInputStreamOperatorTestHarness<RowData, RowData> harness =
+        new OneInputStreamOperatorTestHarness<>(new ProcessOperator<>(unregistered));
+
+    try {
+      assertThatThrownBy(harness::open).hasMessageContaining(CdcSchemas.DLQ_TOPIC);
+    } finally {
+      harness.close();
+    }
   }
 
   @Test

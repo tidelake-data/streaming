@@ -2,10 +2,12 @@ package io.tidelake.streaming.cdctables;
 
 import io.tidelake.streaming.cdctables.function.DecodeFunction;
 import io.tidelake.streaming.cdctables.rule.CdcTable;
-import io.tidelake.streaming.connectors.IcebergTables;
+import io.tidelake.streaming.connectors.DlqSink;
 import io.tidelake.streaming.connectors.RawMessageDeserializer;
 import io.tidelake.streaming.serialization.ContractSources;
 import io.tidelake.streaming.serialization.RegistrySchemas;
+import java.util.ArrayList;
+import java.util.List;
 import org.apache.flink.api.common.eventtime.WatermarkStrategy;
 import org.apache.flink.connector.kafka.source.KafkaSource;
 import org.apache.flink.connector.kafka.source.enumerator.initializer.OffsetsInitializer;
@@ -13,7 +15,6 @@ import org.apache.flink.streaming.api.datastream.DataStream;
 import org.apache.flink.streaming.api.environment.StreamExecutionEnvironment;
 import org.apache.flink.table.data.RowData;
 import org.apache.flink.table.types.logical.RowType;
-import org.apache.iceberg.Schema;
 import org.apache.iceberg.catalog.Catalog;
 import org.apache.iceberg.flink.CatalogLoader;
 import org.apache.iceberg.flink.FlinkSchemaUtil;
@@ -34,18 +35,13 @@ public final class CdcTablesMain {
     env.enableCheckpointing(config.checkpointInterval().toMillis());
 
     CdcTablesConfig.Registry registry = config.registry();
+    DecodeFunction.DlqRoute route =
+        new DecodeFunction.DlqRoute(config.dlqTopic(), CdcTablesTopology.JOB);
+    List<DataStream<byte[]>> quarantined = new ArrayList<>();
     for (String name : config.sources()) {
       // 테이블의 이름, 토픽, 기본 키, 컬럼은 빌드 때 실은 계약에서 읽는다. 여기에 적지 않는다.
       CdcTable table = CdcTable.of(ContractSources.source(name));
-      Schema bronzeSchema = table.bronzeSchema();
-      Schema silverSchema = table.silverSchema();
-      IcebergTables.ensure(
-          catalog,
-          table.bronzeIdentifier(),
-          bronzeSchema,
-          CdcTable.bronzePartitionSpec(bronzeSchema));
-      IcebergTables.ensure(
-          catalog, table.silverIdentifier(), silverSchema, CdcTable.silverPartitionSpec());
+      CdcTablesTopology.Schemas schemas = CdcTablesTopology.prepare(catalog, table);
 
       KafkaSource<RowData> source =
           KafkaSource.<RowData>builder()
@@ -61,19 +57,22 @@ public final class CdcTablesMain {
           env.fromSource(source, WatermarkStrategy.noWatermarks(), "kafka-" + table.table())
               .uid(CdcTablesTopology.uid(table, "source"));
 
-      RowType silverType = FlinkSchemaUtil.convert(silverSchema);
-      CdcTablesTopology.build(
-          table,
-          messages,
-          new DecodeFunction(
-              RegistrySchemas.factory(registry.url(), registry.user(), registry.password()),
+      RowType silverType = FlinkSchemaUtil.convert(schemas.silver());
+      quarantined.add(
+          CdcTablesTopology.build(
               table,
-              FlinkSchemaUtil.convert(bronzeSchema),
-              silverType),
-          silverType,
-          TableLoader.fromCatalog(catalogLoader, table.bronzeIdentifier()),
-          TableLoader.fromCatalog(catalogLoader, table.silverIdentifier()));
+              messages,
+              new DecodeFunction(
+                  RegistrySchemas.factory(registry.url(), registry.user(), registry.password()),
+                  table,
+                  FlinkSchemaUtil.convert(schemas.bronze()),
+                  silverType,
+                  route),
+              silverType,
+              TableLoader.fromCatalog(catalogLoader, table.bronzeIdentifier()),
+              TableLoader.fromCatalog(catalogLoader, table.silverIdentifier())));
     }
+    CdcTablesTopology.quarantine(quarantined, DlqSink.create(config.kafka(), config.dlqTopic()));
     env.execute(CdcTablesTopology.JOB);
   }
 

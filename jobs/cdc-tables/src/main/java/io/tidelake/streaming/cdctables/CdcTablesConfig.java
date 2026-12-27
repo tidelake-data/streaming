@@ -7,11 +7,16 @@ import java.util.Arrays;
 import java.util.List;
 import java.util.Map;
 
-/** 이 잡의 설정. 진입점에서 환경변수로 한 번 읽는다. 이름은 레포의 .env.example에 있다. */
+/**
+ * 이 잡의 설정. 진입점에서 환경변수로 한 번 읽는다. 이름은 레포의 .env.example에 있다.
+ *
+ * @param dlqTopic 해독할 수 없거나 규칙을 어긴 변경 레코드를 보낼 격리 토픽(CDCOPS-R1, R2)
+ */
 record CdcTablesConfig(
     KafkaSettings kafka,
     List<String> sources,
     String groupId,
+    String dlqTopic,
     Registry registry,
     CatalogSettings catalog,
     Duration checkpointInterval) {
@@ -27,6 +32,7 @@ record CdcTablesConfig(
           "KAFKA_BOOTSTRAP_SERVERS",
           "CDC_SOURCES",
           "KAFKA_GROUP_ID",
+          "KAFKA_DLQ_TOPIC",
           "KAFKA_USER",
           "KAFKA_PASSWORD",
           "SCHEMA_REGISTRY_URL",
@@ -50,6 +56,7 @@ record CdcTablesConfig(
             env.get("KAFKA_BOOTSTRAP_SERVERS"), env.get("KAFKA_USER"), env.get("KAFKA_PASSWORD")),
         sources(env.get("CDC_SOURCES")),
         env.get("KAFKA_GROUP_ID"),
+        env.get("KAFKA_DLQ_TOPIC"),
         new Registry(
             env.get("SCHEMA_REGISTRY_URL"),
             env.get("SCHEMA_REGISTRY_USER"),
