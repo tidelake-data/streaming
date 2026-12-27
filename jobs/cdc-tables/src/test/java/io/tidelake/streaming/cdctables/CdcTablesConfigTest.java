@@ -14,6 +14,7 @@ class CdcTablesConfigTest {
     env.put("KAFKA_BOOTSTRAP_SERVERS", "kafka:9093");
     env.put("CDC_SOURCES", "commerce.public.products, commerce.public.orders");
     env.put("KAFKA_GROUP_ID", "streaming-cdc-tables");
+    env.put("KAFKA_DLQ_TOPIC", "commerce.cdc.dlq.v1");
     env.put("KAFKA_USER", "streaming");
     env.put("KAFKA_PASSWORD", "kafka-secret");
     env.put("SCHEMA_REGISTRY_URL", "https://registry:8081");
@@ -36,6 +37,7 @@ class CdcTablesConfigTest {
     assertThat(config.sources())
         .containsExactly("commerce.public.products", "commerce.public.orders");
     assertThat(config.groupId()).isEqualTo("streaming-cdc-tables");
+    assertThat(config.dlqTopic()).isEqualTo("commerce.cdc.dlq.v1");
     assertThat(config.kafka().bootstrapServers()).isEqualTo("kafka:9093");
     assertThat(config.registry())
         .isEqualTo(
@@ -60,11 +62,13 @@ class CdcTablesConfigTest {
   void namesEveryMissingSetting() {
     Map<String, String> env = env();
     env.remove("CDC_SOURCES");
+    env.remove("KAFKA_DLQ_TOPIC");
     env.put("S3_SECRET_KEY", " ");
 
     assertThatThrownBy(() -> CdcTablesConfig.fromEnv(env))
         .isInstanceOf(IllegalArgumentException.class)
         .hasMessageContaining("CDC_SOURCES")
+        .hasMessageContaining("KAFKA_DLQ_TOPIC")
         .hasMessageContaining("S3_SECRET_KEY");
   }
 

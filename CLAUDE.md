@@ -13,7 +13,7 @@ Kafka의 이벤트를 Iceberg 테이블로 옮기고(bronze) 믿고 쓸 수 있�
 | `libs/connectors/` | Kafka·카탈로그 접속 설정, 격리 토픽(DLQ) sink, 계약에서 테이블 컬럼 만들기, 테이블 준비, 계약에서 ClickHouse 테이블 문장과 행 만들기, ClickHouse 테이블 준비와 sink |
 | `jobs/bronze-behavior/` | 행동 이벤트를 `bronze.behavior_events`에 그대로 쌓는 잡. 읽지 못한 메시지는 격리 토픽으로 보낸다 |
 | `jobs/silver-behavior/` | `bronze.behavior_events`를 이어 읽어 규칙 위반과 지연을 격리하고 중복을 걸러 `silver.behavior_events`에 쌓는 잡 |
-| `jobs/cdc-tables/` | 원천 테이블(상품, 회원, 주문)의 변경 토픽을 읽어 `bronze.cdc_<테이블>`에 레코드마다 한 행을 쌓고 `silver.<테이블>`에 기본 키마다 최신 값 하나를 두는 잡. 테이블은 계약의 `sources.toml`에서 읽는다(메인 레포 `CDC`, `BRONZE`) |
+| `jobs/cdc-tables/` | 원천 테이블(상품, 회원, 주문)의 변경 토픽을 읽어 `bronze.cdc_<테이블>`에 레코드마다 한 행을 쌓고 `silver.<테이블>`에 기본 키마다 최신 값 하나를 두는 잡. 테이블은 계약의 `sources.toml`에서 읽는다(메인 레포 `CDC`, `BRONZE`). 해독할 수 없거나 규칙(`rule/ChangeRules`)을 어긴 레코드는 bronze와 silver에 넣지 않고 원본 바이트와 함께 `commerce.cdc.dlq.v1`로 격리한다. 시작할 때 계약에 더해진 null 허용 컬럼을 두 테이블에 더한다(`CDCOPS`) |
 | `jobs/gold-behavior/` | `silver.behavior_events`를 이어 읽어 `gold`의 세 테이블(종류·플랫폼별 건수, 상품별 활동, 세션 요약)을 집계하는 잡. 같은 행을 Iceberg와 ClickHouse로 보낸다 |
 | `jobs/<잡>/…/rule/` | Flink를 모르는 판정·변환 로직 |
 | `jobs/<잡>/…/function/` | Flink 연산자와 변환 어댑터 |

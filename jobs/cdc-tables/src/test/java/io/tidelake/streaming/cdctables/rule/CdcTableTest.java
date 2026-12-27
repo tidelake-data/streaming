@@ -121,7 +121,7 @@ class CdcTableTest {
     GenericRecord change = Changes.product("product-1", "d", 42L, 15_000L);
     change.put("name", new Utf8("상품 1"));
 
-    assertThat(ChangeRecords.bronzeValues(change, 2, 77L, Changes.KAFKA_TIME))
+    assertThat(ChangeRecords.bronzeValues(BRONZE_PRODUCTS, change, 2, 77L, Changes.KAFKA_TIME))
         .containsExactly(
             "product-1",
             "상품 1",
@@ -144,7 +144,9 @@ class CdcTableTest {
     GenericRecord change = Changes.product("product-1", null, null, 1L);
     change.put("source_ts_ms", null);
 
-    assertThat(ChangeRecords.bronzeValues(change, 0, 0L, Changes.KAFKA_TIME).subList(6, 10))
+    assertThat(
+            ChangeRecords.bronzeValues(BRONZE_PRODUCTS, change, 0, 0L, Changes.KAFKA_TIME)
+                .subList(6, 10))
         .containsExactly(null, null, null, null);
   }
 
@@ -155,7 +157,9 @@ class CdcTableTest {
     // 레지스트리에서 읽은 값의 문자열은 String이 아니라 Avro의 Utf8로 온다.
     change.put("status", new Utf8("SHIPPED"));
 
-    assertThat(ChangeRecords.silverValues(Changes.ORDERS, change))
+    assertThat(
+            ChangeRecords.silverValues(
+                Changes.ORDERS, columns(Changes.ORDERS.silverSchema()), change))
         .containsExactly(
             "order-1",
             "customer-1",
@@ -169,13 +173,24 @@ class CdcTableTest {
   }
 
   @Test
-  @DisplayName("[CDC-R7] 위치 값이 없는 변경은 가장 앞선 것(0)으로 다룬다")
-  void missingPositionIsTheEarliest() {
-    assertThat(
-            ChangeRecords.silverValues(
-                Changes.PRODUCTS, Changes.product("product-1", "r", null, 1L)))
-        .last()
-        .isEqualTo(0L);
+  @DisplayName("[CDCOPS-R7] 값은 계약이 아니라 테이블의 컬럼 이름 순서로 옮겨지고, 레코드에 없는 컬럼과 비어 있는 시각은 null이다")
+  void valuesFollowTheTableColumnNamesAndMissingAreNull() {
+    GenericRecord change = Changes.order("order-1", "u", 42L, 30_000L);
+    change.put("ordered_at", null);
+    // 계약에 컬럼이 더해지면 잡이 테이블의 끝에 더한다. 옛 레코드에는 그 필드가 없다.
+    List<String> silverColumns = List.of("order_id", "source_lsn", "ordered_at", "added");
+    List<String> bronzeColumns = List.of("kafka_offset", "order_id", "added", "source_lsn");
+
+    assertThat(ChangeRecords.silverValues(Changes.ORDERS, silverColumns, change))
+        .containsExactly("order-1", 42L, null, null);
+    assertThat(ChangeRecords.bronzeValues(bronzeColumns, change, 1, 9L, Changes.KAFKA_TIME))
+        .containsExactly(9L, "order-1", null, 42L);
+  }
+
+  private static final List<String> BRONZE_PRODUCTS = columns(Changes.PRODUCTS.bronzeSchema());
+
+  private static List<String> columns(org.apache.iceberg.Schema schema) {
+    return schema.columns().stream().map(Types.NestedField::name).toList();
   }
 
   @Test
