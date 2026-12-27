@@ -19,9 +19,12 @@ public final class ContractTables {
   private static final String RESOURCE = "/contracts/tables.toml";
   // TOML 전체가 아니라 tables.toml이 쓰는 모양만 읽는다. 모르는 줄은 넘기지 않고 실패한다.
   private static final Pattern HEADER = Pattern.compile("^\\[tables\\.\"([^\"]+)\"]$");
-  private static final Pattern TEXT = Pattern.compile("^(schema|description) = \"(.*)\"$");
+  private static final Pattern TEXT = Pattern.compile("^(schema|version|description) = \"(.*)\"$");
   private static final Pattern KEY = Pattern.compile("^key = \\[(.*)]$");
   private static final Pattern KEY_ITEM = Pattern.compile("\"([^\"]+)\"");
+
+  /** 계약에 version이 없을 때 ClickHouse 사본이 키마다 남길 행을 가리는 컬럼(메인 레포 ADR-0009). */
+  public static final String DEFAULT_VERSION = "event_count";
 
   private ContractTables() {}
 
@@ -31,10 +34,16 @@ public final class ContractTables {
    * @param name 데이터베이스(네임스페이스)와 테이블 이름을 점으로 이은 것
    * @param schema 한 행의 형식. 필드 순서가 컬럼 순서다
    * @param key 한 행을 가리키는 필드들. 테이블은 키마다 최신 값 하나를 가진다
+   * @param version ClickHouse 사본이 키마다 이 값이 가장 큰 행을 남기는 컬럼(ENRICH-R10)
    */
-  public record Table(String name, Schema schema, List<String> key) {
+  public record Table(String name, Schema schema, List<String> key, String version) {
     public Table {
       key = List.copyOf(key);
+    }
+
+    /** 버전 컬럼을 적지 않은 테이블. */
+    public Table(String name, Schema schema, List<String> key) {
+      this(name, schema, key, DEFAULT_VERSION);
     }
 
     public String namespace() {
@@ -47,14 +56,18 @@ public final class ContractTables {
   }
 
   /** tables.toml의 한 테이블에서 읽은 값. */
-  record Entry(String schemaPath, List<String> key) {}
+  record Entry(String schemaPath, List<String> key, String version) {}
 
   public static Table table(String name) {
     Entry entry = parse(readLines()).get(name);
     if (entry == null) {
       throw new IllegalArgumentException("table not in contract: " + name);
     }
-    return new Table(name, ContractSchemas.load("/contracts/" + entry.schemaPath()), entry.key());
+    return new Table(
+        name,
+        ContractSchemas.load("/contracts/" + entry.schemaPath()),
+        entry.key(),
+        entry.version());
   }
 
   static Map<String, Entry> parse(List<String> lines) {
@@ -62,6 +75,7 @@ public final class ContractTables {
     String name = null;
     String schemaPath = null;
     List<String> key = List.of();
+    String version = DEFAULT_VERSION;
     for (String raw : lines) {
       String line = raw.strip();
       if (line.isEmpty() || line.startsWith("#")) {
@@ -70,11 +84,12 @@ public final class ContractTables {
       Matcher header = HEADER.matcher(line);
       if (header.matches()) {
         if (name != null) {
-          tables.put(name, entry(name, schemaPath, key));
+          tables.put(name, entry(name, schemaPath, key, version));
         }
         name = header.group(1);
         schemaPath = null;
         key = List.of();
+        version = DEFAULT_VERSION;
         continue;
       }
       Matcher text = TEXT.matcher(line);
@@ -86,19 +101,21 @@ public final class ContractTables {
         key = items(keys.group(1));
       } else if (text.group(1).equals("schema")) {
         schemaPath = text.group(2);
+      } else if (text.group(1).equals("version")) {
+        version = text.group(2);
       }
     }
     if (name != null) {
-      tables.put(name, entry(name, schemaPath, key));
+      tables.put(name, entry(name, schemaPath, key, version));
     }
     return tables;
   }
 
-  private static Entry entry(String name, String schemaPath, List<String> key) {
+  private static Entry entry(String name, String schemaPath, List<String> key, String version) {
     if (schemaPath == null || key.isEmpty()) {
       throw new IllegalStateException("table without schema or key in tables.toml: " + name);
     }
-    return new Entry(schemaPath, key);
+    return new Entry(schemaPath, key, version);
   }
 
   private static List<String> items(String list) {

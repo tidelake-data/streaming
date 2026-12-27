@@ -23,4 +23,11 @@ public final class Windows {
         + limits.lateness().toMillis()
         + limits.outOfOrderness().toMillis();
   }
+
+  /** 마이크로초 시각을 밀리초로 내린다. 구간과 워터마크는 밀리초다. */
+  public static long millisOf(long epochMicros) {
+    return Math.floorDiv(epochMicros, MICROS_PER_MILLI);
+  }
+
+  private static final long MICROS_PER_MILLI = 1_000;
 }

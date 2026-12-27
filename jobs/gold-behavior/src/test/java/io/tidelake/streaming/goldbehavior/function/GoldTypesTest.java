@@ -4,7 +4,12 @@ import static org.assertj.core.api.Assertions.assertThat;
 
 import io.tidelake.streaming.goldbehavior.model.BehaviorEvent;
 import io.tidelake.streaming.goldbehavior.model.CountKey;
+import io.tidelake.streaming.goldbehavior.model.Fact;
+import io.tidelake.streaming.goldbehavior.model.KeyedVersion;
+import io.tidelake.streaming.goldbehavior.model.OrderChange;
+import io.tidelake.streaming.goldbehavior.model.ProductVersion;
 import io.tidelake.streaming.goldbehavior.model.SessionSummary;
+import io.tidelake.streaming.goldbehavior.model.Units;
 import java.util.List;
 import org.apache.flink.api.common.serialization.SerializerConfigImpl;
 import org.apache.flink.api.common.typeinfo.TypeInformation;
@@ -35,7 +40,15 @@ class GoldTypesTest {
                 GoldTypes.COUNT_KEY,
                 GoldTypes.PRODUCT_KEY,
                 GoldTypes.PRODUCT_SUM,
-                GoldTypes.SESSION_SUMMARY))
+                GoldTypes.SESSION_SUMMARY,
+                GoldTypes.FACT,
+                GoldTypes.UNITS,
+                GoldTypes.PRODUCT_VERSION,
+                GoldTypes.KEYED_VERSION,
+                GoldTypes.ORDER_STATE,
+                GoldTypes.ATTRIBUTION,
+                GoldTypes.CATEGORY_KEY,
+                GoldTypes.CATEGORY_SUM))
         .allSatisfy(type -> assertThat(type).isInstanceOf(PojoTypeInfo.class));
   }
 
@@ -59,5 +72,16 @@ class GoldTypesTest {
                 GoldTypes.keyed(GoldTypes.SESSION_SUMMARY, GoldTypes.COUNT_KEY),
                 Tuple2.of(new SessionSummary(1, 1L, 1L, null, 1L, null), key)))
         .isEqualTo(Tuple2.of(new SessionSummary(1, 1L, 1L, null, 1L, null), key));
+  }
+
+  @Test
+  void factsWithAMissingSideSurviveSerialization() throws Exception {
+    Fact event = new Fact("p", 3, 10L, new Units(1, 0, 0, 0, 1, 0, 0), null);
+    Fact order = new Fact("p", 1, 10L, null, new OrderChange("o", 5L, true, 100L));
+    KeyedVersion version = new KeyedVersion("p", 2, new ProductVersion(9L, 10L, "A", 1000L));
+
+    assertThat(roundTrip(GoldTypes.FACT, event)).isEqualTo(event);
+    assertThat(roundTrip(GoldTypes.FACT, order)).isEqualTo(order);
+    assertThat(roundTrip(GoldTypes.KEYED_VERSION, version)).isEqualTo(version);
   }
 }

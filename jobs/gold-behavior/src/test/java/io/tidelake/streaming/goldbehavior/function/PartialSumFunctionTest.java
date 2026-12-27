@@ -42,8 +42,8 @@ class PartialSumFunctionTest {
           Tuple2<ProductKey, Integer>, BehaviorEvent, Tuple2<ProductKey, ProductSum>>
       harness;
 
-  private static SaltedKey<ProductKey> saltedKey(int buckets) {
-    return new SaltedKey<>(event -> ProductActivity.key(event, LIMITS.window()), buckets);
+  private static SaltedKey<BehaviorEvent, ProductKey> saltedKey(int buckets) {
+    return SaltedKey.byEventId(event -> ProductActivity.key(event, LIMITS.window()), buckets);
   }
 
   @BeforeEach
@@ -152,7 +152,7 @@ class PartialSumFunctionTest {
   @Test
   @DisplayName("[GOLD-R9] 상품 하나의 이벤트 1,000건은 분산 번호 16개로 나뉜 키를 가진다")
   void oneProductIsSpreadOverSaltedKeys() {
-    SaltedKey<ProductKey> salted = saltedKey(16);
+    SaltedKey<BehaviorEvent, ProductKey> salted = saltedKey(16);
     Set<Tuple2<ProductKey, Integer>> keys = new HashSet<>();
     for (int i = 0; i < 1_000; i++) {
       keys.add(salted.getKey(view("p", "s", NOON.plusSeconds(i % 60))));

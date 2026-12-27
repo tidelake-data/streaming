@@ -192,7 +192,12 @@ class GoldBehaviorRecoveryTest {
                 silverType)
             .map(new FailOnce(), InternalTypeInfo.of(silverType))
             .setParallelism(1);
-    GoldBehaviorTopology.build(silverRows, silverType, GoldBehaviorTopologyTest.SETTINGS, targets);
+    GoldBehaviorTopology.build(
+        silverRows,
+        silverType,
+        CdcBronzeTableFixture.empty(env),
+        GoldBehaviorTopologyTest.SETTINGS,
+        targets);
     JobClient job = env.executeAsync("gold-behavior-recovery-test");
     try {
       await(directory, GoldTableFixture.expected(firstTwo, window));

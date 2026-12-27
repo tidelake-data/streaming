@@ -25,6 +25,43 @@ class ContractTablesTest {
   }
 
   @Test
+  @DisplayName("[ENRICH-R10] 버전 컬럼은 계약의 version이고, 적지 않은 테이블은 event_count다")
+  void readsTheVersionColumnWithEventCountAsDefault() {
+    ContractTables.Table categories = ContractTables.table("gold.category_activity_1m");
+    ContractTables.Table products = ContractTables.table("gold.product_activity_1m");
+
+    assertThat(categories.key()).containsExactly("window_start", "category");
+    assertThat(categories.schema().getName()).isEqualTo("CategoryActivity1m");
+    assertThat(categories.version()).isEqualTo("emitted_at");
+    assertThat(products.version()).isEqualTo(ContractTables.DEFAULT_VERSION);
+    assertThat(ContractTables.DEFAULT_VERSION).isEqualTo("event_count");
+  }
+
+  @Test
+  @DisplayName("[ENRICH-R10] version 줄을 읽고, 없으면 기본값을 둔다")
+  void parsesTheVersionLine() {
+    Map<String, ContractTables.Entry> tables =
+        ContractTables.parse(
+            List.of(
+                "[tables.\"gold.a\"]",
+                "schema = \"schemas/a.avsc\"",
+                "key = [\"x\"]",
+                "version = \"emitted_at\"",
+                "[tables.\"gold.b\"]",
+                "schema = \"schemas/b.avsc\"",
+                "key = [\"z\"]"));
+
+    assertThat(tables)
+        .containsOnly(
+            Map.entry(
+                "gold.a", new ContractTables.Entry("schemas/a.avsc", List.of("x"), "emitted_at")),
+            Map.entry(
+                "gold.b",
+                new ContractTables.Entry(
+                    "schemas/b.avsc", List.of("z"), ContractTables.DEFAULT_VERSION)));
+  }
+
+  @Test
   @DisplayName("[GOLD-R13] 테이블 이름은 네임스페이스와 이름으로 나뉜다")
   void splitsTheNameIntoNamespaceAndTable() {
     ContractTables.Table counts = ContractTables.table("gold.behavior_counts_1m");
@@ -60,8 +97,14 @@ class ContractTablesTest {
 
     assertThat(tables)
         .containsOnly(
-            Map.entry("gold.a", new ContractTables.Entry("schemas/a.avsc", List.of("x", "y"))),
-            Map.entry("gold.b", new ContractTables.Entry("schemas/b.avsc", List.of("z"))));
+            Map.entry(
+                "gold.a",
+                new ContractTables.Entry(
+                    "schemas/a.avsc", List.of("x", "y"), ContractTables.DEFAULT_VERSION)),
+            Map.entry(
+                "gold.b",
+                new ContractTables.Entry(
+                    "schemas/b.avsc", List.of("z"), ContractTables.DEFAULT_VERSION)));
   }
 
   @Test

@@ -1,6 +1,5 @@
 package io.tidelake.streaming.goldbehavior.function;
 
-import io.tidelake.streaming.goldbehavior.model.BehaviorEvent;
 import io.tidelake.streaming.goldbehavior.model.Limits;
 import io.tidelake.streaming.goldbehavior.model.WindowKey;
 import io.tidelake.streaming.goldbehavior.rule.Windows;
@@ -30,11 +29,11 @@ import org.apache.flink.util.function.SerializableFunction;
  * <p>구간의 기한(GOLD-R8)에 이벤트 시간 타이머로도 내보낸다. 워터마크는 타이머가 울린 뒤에 다음 연산자로 넘어가므로, 2차가 그 구간의 상태를 지우기 전에 마지막
  * 부분 합이 먼저 닿는다. 기한이 지난 구간의 이벤트는 반영하지 않고 지표로 센다(2차의 지워진 상태를 작은 값으로 다시 만들지 않게).
  */
-public final class PartialSumFunction<K extends WindowKey, A>
-    extends KeyedProcessFunction<Tuple2<K, Integer>, BehaviorEvent, Tuple2<K, A>> {
+public final class PartialSumFunction<K extends WindowKey, I, A>
+    extends KeyedProcessFunction<Tuple2<K, Integer>, I, Tuple2<K, A>> {
   private static final long serialVersionUID = 1L;
 
-  private final SerializableFunction<BehaviorEvent, A> single;
+  private final SerializableFunction<I, A> single;
   private final ReduceFunction<A> merge;
   private final TypeInformation<A> sumType;
   private final Limits limits;
@@ -43,12 +42,12 @@ public final class PartialSumFunction<K extends WindowKey, A>
   private transient Counter expired;
 
   /**
-   * @param single 이벤트 하나의 몫
+   * @param single 입력 하나의 몫(이벤트 하나, 또는 결합 연산자가 낸 몫 하나)
    * @param merge 두 합을 더하는 방법
    * @param flushInterval 부분 합을 내보내는 주기(처리 시간)
    */
   public PartialSumFunction(
-      SerializableFunction<BehaviorEvent, A> single,
+      SerializableFunction<I, A> single,
       ReduceFunction<A> merge,
       TypeInformation<A> sumType,
       Limits limits,
@@ -67,7 +66,7 @@ public final class PartialSumFunction<K extends WindowKey, A>
   }
 
   @Override
-  public void processElement(BehaviorEvent event, Context context, Collector<Tuple2<K, A>> out)
+  public void processElement(I event, Context context, Collector<Tuple2<K, A>> out)
       throws Exception {
     TimerService timers = context.timerService();
     long expiresAt = Windows.expiresAt(context.getCurrentKey().f0.windowStartMs(), limits);

@@ -14,10 +14,8 @@ public final class GoldSchema {
   public static final String BEHAVIOR_COUNTS = "gold.behavior_counts_1m";
   public static final String PRODUCT_ACTIVITY = "gold.product_activity_1m";
   public static final String SESSION_FUNNEL = "gold.session_funnel";
+  public static final String CATEGORY_ACTIVITY = "gold.category_activity_1m";
   public static final String WINDOW_START = "window_start";
-
-  /** 그 키에 반영된 이벤트 수. ClickHouse 사본이 이 값이 큰 행을 최신으로 본다. */
-  public static final String EVENT_COUNT = "event_count";
 
   private GoldSchema() {}
 

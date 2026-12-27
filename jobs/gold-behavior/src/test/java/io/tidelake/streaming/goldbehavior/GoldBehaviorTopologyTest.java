@@ -54,9 +54,14 @@ class GoldBehaviorTopologyTest {
           Duration.ofMinutes(1));
   // 주기를 짧게 둬서 실행 도중에도 값이 나가게 한다.
   static final GoldBehaviorTopology.Settings SETTINGS =
-      new GoldBehaviorTopology.Settings(LIMITS, Duration.ofMillis(20), Duration.ofMillis(50), 8);
+      new GoldBehaviorTopology.Settings(
+          LIMITS, Duration.ofMillis(20), Duration.ofMillis(50), 8, Duration.ofMinutes(10));
 
   @TempDir Path warehouse;
+
+  static String categoryTable() {
+    return GoldSchema.CATEGORY_ACTIVITY;
+  }
 
   /** 한 건마다 잠깐 쉰다. 실행이 내보내기 주기보다 길어져 같은 키의 값이 여러 번 나간다. */
   private static final class Slow implements MapFunction<RowData, RowData> {
@@ -83,7 +88,8 @@ class GoldBehaviorTopologyTest {
     if (slowly) {
       silverRows = silverRows.map(new Slow(), InternalTypeInfo.of(silverType)).setParallelism(1);
     }
-    GoldBehaviorTopology.build(silverRows, silverType, SETTINGS, targets);
+    GoldBehaviorTopology.build(
+        silverRows, silverType, CdcBronzeTableFixture.empty(env), SETTINGS, targets);
     env.execute("gold-behavior-test");
     return GoldTableFixture.read(directory);
   }
