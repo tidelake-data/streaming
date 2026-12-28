@@ -51,7 +51,7 @@ import org.junit.jupiter.api.extension.RegisterExtension;
 import org.junit.jupiter.api.io.TempDir;
 
 /**
- * 실제 Iceberg source로 silver와 bronze의 CDC 테이블 둘을 이어 읽는다. 체크포인트 뒤에 실패를 일으켜 다시 시작하게 하고(ENRICH-R12),
+ * 실제 Iceberg source로 silver와 bronze의 CDC 테이블 둘을 이어 읽는다. 체크포인트 뒤에 실패를 일으켜 다시 시작하게 하고(ENRICHOPS-R3),
  * CDC 입력이 언제나 유휴라 결합의 워터마크가 이벤트에서만 오는지(ENRICH-R7, 설계 014의 "구현 첫 순서에서 확인할 것") 본다.
  */
 @Tag("integration")
@@ -313,7 +313,7 @@ class GoldBehaviorEnrichRecoveryTest {
   }
 
   @Test
-  @DisplayName("[ENRICH-R12] 체크포인트 뒤 실패로 다시 시작해도 카테고리 테이블의 최종 값이 실패 없는 실행과 같고 직접 계산한 값과 같다")
+  @DisplayName("[ENRICHOPS-R3] 체크포인트 뒤 실패로 다시 시작해도 카테고리 테이블의 최종 값이 실패 없는 실행과 같고 직접 계산한 값과 같다")
   void restartFromCheckpointProducesTheSameFinalValues() throws Exception {
     List<List<Object>> withoutFailure = runGold(warehouse.resolve("steady"), false);
     assertThat(FailOnce.FAILURES).hasValue(0);

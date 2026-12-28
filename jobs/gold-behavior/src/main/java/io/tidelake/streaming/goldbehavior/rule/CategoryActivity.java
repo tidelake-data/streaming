@@ -21,7 +21,7 @@ public final class CategoryActivity {
 
   private CategoryActivity() {}
 
-  /** 상품이 있는 이벤트 하나를 결합의 입력으로. 분산 번호는 event_id에서 만든다(ENRICH-R11). */
+  /** 상품이 있는 이벤트 하나를 결합의 입력으로. 분산 번호는 event_id에서 만든다(ENRICHOPS-R2). */
   public static Fact fact(BehaviorEvent event, int buckets) {
     return new Fact(
         event.productId(),

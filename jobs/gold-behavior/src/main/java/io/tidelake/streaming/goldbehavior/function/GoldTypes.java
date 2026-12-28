@@ -52,7 +52,7 @@ public final class GoldTypes {
   public static final TypeInformation<Tuple2<String, ProductVersion>> PRODUCT_RECORD =
       Types.TUPLE(Types.STRING, PRODUCT_VERSION);
 
-  /** 결합 연산자의 키: 상품과 분산 번호(ENRICH-R11). */
+  /** 결합 연산자의 키: 상품과 분산 번호(ENRICHOPS-R2). */
   public static final TypeInformation<Tuple2<String, Integer>> JOIN_KEY =
       Types.TUPLE(Types.STRING, Types.INT);
 

@@ -9,7 +9,7 @@ import org.apache.flink.util.function.SerializableFunction;
 /**
  * 집계의 키에 분산 번호를 붙인 키. 1차 집계를 이 키로 묶는다.
  *
- * <p>쏠림 대응(GOLD-R9, ENRICH-R11): 상품 하나가 이벤트의 절반을 차지해도 번호가 달라 여러 병렬 작업으로 나뉜다.
+ * <p>쏠림 대응(GOLD-R9, ENRICHOPS-R2): 상품 하나가 이벤트의 절반을 차지해도 번호가 달라 여러 병렬 작업으로 나뉜다.
  */
 public final class SaltedKey<I, K> implements KeySelector<I, Tuple2<K, Integer>> {
   private static final long serialVersionUID = 1L;

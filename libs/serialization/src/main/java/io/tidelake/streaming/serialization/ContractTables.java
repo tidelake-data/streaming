@@ -34,7 +34,7 @@ public final class ContractTables {
    * @param name 데이터베이스(네임스페이스)와 테이블 이름을 점으로 이은 것
    * @param schema 한 행의 형식. 필드 순서가 컬럼 순서다
    * @param key 한 행을 가리키는 필드들. 테이블은 키마다 최신 값 하나를 가진다
-   * @param version ClickHouse 사본이 키마다 이 값이 가장 큰 행을 남기는 컬럼(ENRICH-R10)
+   * @param version ClickHouse 사본이 키마다 이 값이 가장 큰 행을 남기는 컬럼(ENRICHOPS-R1)
    */
   public record Table(String name, Schema schema, List<String> key, String version) {
     public Table {

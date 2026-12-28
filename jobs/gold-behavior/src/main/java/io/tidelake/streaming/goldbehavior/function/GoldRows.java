@@ -47,7 +47,7 @@ public final class GoldRows {
     return new ToRow<>(values);
   }
 
-  /** 카테고리 행. 세 번째 값은 내보낸 시각이다(ENRICH-R10). */
+  /** 카테고리 행. 세 번째 값은 내보낸 시각이다(ENRICHOPS-R1). */
   public static MapFunction<Tuple3<CategoryKey, CategorySum, Long>, RowData> categories(
       List<String> columns) {
     List<SerializableFunction<Tuple3<CategoryKey, CategorySum, Long>, Object>> values =

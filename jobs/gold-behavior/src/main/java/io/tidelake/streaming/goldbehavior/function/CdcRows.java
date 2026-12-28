@@ -33,7 +33,7 @@ public final class CdcRows {
     return new ProductRows(type);
   }
 
-  /** 주문 행을 결합의 입력으로. 분산 번호는 order_id에서 만들어 같은 주문은 같은 키로 간다(ENRICH-R11). */
+  /** 주문 행을 결합의 입력으로. 분산 번호는 order_id에서 만들어 같은 주문은 같은 키로 간다(ENRICHOPS-R2). */
   public static MapFunction<RowData, Fact> orders(RowType type, int buckets) {
     return new OrderRows(type, buckets);
   }

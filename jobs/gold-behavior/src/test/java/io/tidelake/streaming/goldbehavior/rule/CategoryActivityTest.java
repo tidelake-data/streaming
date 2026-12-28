@@ -49,7 +49,7 @@ class CategoryActivityTest {
   }
 
   @Test
-  @DisplayName("[ENRICH-R4] [ENRICH-R11] 이벤트의 시각은 발생 시각의 마이크로초이고 분산 번호는 event_id에서 만든다")
+  @DisplayName("[ENRICH-R4] [ENRICHOPS-R2] 이벤트의 시각은 발생 시각의 마이크로초이고 분산 번호는 event_id에서 만든다")
   void aFactKeepsTheProductTimeAndBucketOfTheEvent() {
     BehaviorEvent event = BehaviorEvents.view("p1", "s", NOON.plusMillis(1_234));
 

@@ -25,7 +25,7 @@ class ContractTablesTest {
   }
 
   @Test
-  @DisplayName("[ENRICH-R10] 버전 컬럼은 계약의 version이고, 적지 않은 테이블은 event_count다")
+  @DisplayName("[ENRICHOPS-R1] 버전 컬럼은 계약의 version이고, 적지 않은 테이블은 event_count다")
   void readsTheVersionColumnWithEventCountAsDefault() {
     ContractTables.Table categories = ContractTables.table("gold.category_activity_1m");
     ContractTables.Table products = ContractTables.table("gold.product_activity_1m");
@@ -38,7 +38,7 @@ class ContractTablesTest {
   }
 
   @Test
-  @DisplayName("[ENRICH-R10] version 줄을 읽고, 없으면 기본값을 둔다")
+  @DisplayName("[ENRICHOPS-R1] version 줄을 읽고, 없으면 기본값을 둔다")
   void parsesTheVersionLine() {
     Map<String, ContractTables.Entry> tables =
         ContractTables.parse(

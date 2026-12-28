@@ -54,7 +54,7 @@ class GoldSchemaTest {
   }
 
   @Test
-  @DisplayName("[ENRICH-R1] [ENRICH-R10] 카테고리 테이블의 ClickHouse 컬럼은 계약과 같고 버전 컬럼은 계약의 emitted_at이다")
+  @DisplayName("[ENRICH-R1] [ENRICHOPS-R1] 카테고리 테이블의 ClickHouse 컬럼은 계약과 같고 버전 컬럼은 계약의 emitted_at이다")
   void categoryTableOnClickHouseFollowsTheContract() {
     ContractTables.Table contract = ContractTables.table(GoldSchema.CATEGORY_ACTIVITY);
 

@@ -7,7 +7,7 @@ import org.apache.flink.api.java.tuple.Tuple2;
 import org.apache.flink.util.Collector;
 
 /**
- * 판을 분산 번호마다 하나씩 복제한다(ENRICH-R11).
+ * 판을 분산 번호마다 하나씩 복제한다(ENRICHOPS-R2).
  *
  * <p>이벤트와 주문은 각자의 분산 번호로 결합 연산자의 여러 키에 나뉘므로, 판은 그 모든 키에 있어야 한다. 판은 이벤트보다 훨씬 적어(메인 레포 설계 014의 "쏠림")
  * 복제해도 입력이 크게 늘지 않는다.
