@@ -20,8 +20,8 @@ import org.apache.flink.api.java.tuple.Tuple3;
 import org.apache.flink.streaming.api.datastream.DataStream;
 
 /**
- * gold-behavior의 넷째 갈래: 이벤트와 주문에 그 시각의 상품 판을 붙여 gold.category_activity_1m을 만든다(ENRICH-R1~R13). 로직은
- * 없다.
+ * gold-behavior의 넷째 갈래: 이벤트와 주문에 그 시각의 상품 판을 붙여 gold.category_activity_1m을 만든다(ENRICH-R1~R9,
+ * ENRICHOPS-R1~R4). 로직은 없다.
  *
  * <pre>
  * 이벤트(product_id 있음) ─┐
@@ -95,7 +95,7 @@ final class CategoryActivityTopology {
         .name("replicate-versions");
   }
 
-  /** 키는 (상품, 분산 번호)다. 한 상품에 이벤트가 몰려도 분산 번호로 나뉜다(ENRICH-R11). */
+  /** 키는 (상품, 분산 번호)다. 한 상품에 이벤트가 몰려도 분산 번호로 나뉜다(ENRICHOPS-R2). */
   private static DataStream<Attribution> join(
       DataStream<Fact> facts,
       DataStream<KeyedVersion> versions,

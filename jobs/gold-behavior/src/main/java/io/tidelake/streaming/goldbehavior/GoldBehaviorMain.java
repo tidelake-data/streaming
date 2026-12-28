@@ -63,7 +63,7 @@ public final class GoldBehaviorMain {
     env.execute(GoldBehaviorTopology.JOB);
   }
 
-  /** bronze의 CDC 테이블 하나를 이어 읽는 입력(ENRICH-R13). 확인 주기는 silver와 같다. */
+  /** bronze의 CDC 테이블 하나를 이어 읽는 입력(ENRICHOPS-R4). 확인 주기는 silver와 같다. */
   private static DataStream<RowData> cdc(
       StreamExecutionEnvironment env,
       GoldBehaviorConfig config,
@@ -85,7 +85,7 @@ public final class GoldBehaviorMain {
 
   /**
    * 계약의 테이블 하나를 Iceberg와 ClickHouse 양쪽에 준비하고 적재 대상으로 묶는다(GOLD-R13). ClickHouse의 버전 컬럼은 계약의
-   * version이다 (ENRICH-R10).
+   * version이다 (ENRICHOPS-R1).
    */
   private static GoldBehaviorTopology.Target target(
       GoldBehaviorConfig config, CatalogLoader catalogLoader, Catalog catalog, String name) {

@@ -12,7 +12,7 @@ class EmittedAtTest {
   private static final AtomicLong NOW = new AtomicLong();
 
   @Test
-  @DisplayName("[ENRICH-R10] 내보내는 행마다 그때의 처리 시각을 찍어 나중에 낸 행의 버전이 더 크다")
+  @DisplayName("[ENRICHOPS-R1] 내보내는 행마다 그때의 처리 시각을 찍어 나중에 낸 행의 버전이 더 크다")
   void stampsTheProcessingTime() {
     EmittedAt<String, Long> stamp = new EmittedAt<>(NOW::get);
 

@@ -20,7 +20,7 @@ import java.util.Optional;
  * 같은 모양으로 읽는다.
  *
  * <p>잡의 rule을 쓰지 않고 따로 계산한다(같은 실수를 두 번 하지 않게). 행은 (구간 시작 밀리초, 카테고리, 건수 7개)이고 emitted_at은 비교하지 않는다.
- * 모든 건수가 0인 행은 없는 행으로 본다(spec ENRICH-R17).
+ * 모든 건수가 0인 행은 없는 행으로 본다(spec ENRICHOPS-R8).
  */
 final class CategoryExpectations {
   private static final int COUNTS = 7;

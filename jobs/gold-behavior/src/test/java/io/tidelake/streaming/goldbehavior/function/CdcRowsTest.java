@@ -65,7 +65,7 @@ class CdcRowsTest {
   }
 
   @Test
-  @DisplayName("[ENRICH-R5] [ENRICH-R11] 주문 레코드는 주문 시각, 집계 여부, 금액과 order_id의 분산 번호를 가진다")
+  @DisplayName("[ENRICH-R5] [ENRICHOPS-R2] 주문 레코드는 주문 시각, 집계 여부, 금액과 order_id의 분산 번호를 가진다")
   void anOrderRecordBecomesAFact() throws Exception {
     Fact created =
         CdcRows.orders(ORDERS, 16)

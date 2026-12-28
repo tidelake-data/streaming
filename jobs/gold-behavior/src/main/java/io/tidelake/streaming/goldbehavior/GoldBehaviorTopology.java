@@ -41,7 +41,7 @@ import org.apache.iceberg.flink.source.StreamingStartingStrategy;
 
 /**
  * silver의 행을 네 갈래로 집계해 gold 테이블과 ClickHouse 사본에 적재한다. 넷째 갈래(카테고리)는 bronze의 상품·주문 변경을 함께 읽는다 ({@link
- * CategoryActivityTopology}, ENRICH-R13). 로직은 없다.
+ * CategoryActivityTopology}, ENRICHOPS-R4). 로직은 없다.
  */
 final class GoldBehaviorTopology {
   static final String JOB = "gold-behavior";
@@ -62,7 +62,7 @@ final class GoldBehaviorTopology {
    *
    * @param partialInterval 1차 집계가 부분 합을 내보내는 주기(처리 시간)
    * @param exportInterval 바뀐 키의 값을 내보내는 주기(처리 시간, GOLD-R5)
-   * @param buckets 쏠림을 풀 분산 번호의 수(GOLD-R9, ENRICH-R11)
+   * @param buckets 쏠림을 풀 분산 번호의 수(GOLD-R9, ENRICHOPS-R2)
    * @param correction 상품 판이 늦게 와도 앞서 낸 몫을 고치는 기간(ENRICH-R7)
    */
   record Settings(
@@ -77,7 +77,7 @@ final class GoldBehaviorTopology {
 
   record Targets(Target counts, Target products, Target sessions, Target categories) {}
 
-  /** bronze의 상품·주문 변경 행과 그 형식(ENRICH-R13). */
+  /** bronze의 상품·주문 변경 행과 그 형식(ENRICHOPS-R4). */
   record Cdc(
       DataStream<RowData> products,
       RowType productsType,
@@ -111,7 +111,7 @@ final class GoldBehaviorTopology {
   }
 
   /**
-   * bronze의 CDC 테이블을 처음부터 읽고 새 스냅숏을 이어 읽는 source(ENRICH-R13). 워터마크 컬럼은 두지 않는다(입력은 언제나 유휴다, {@link
+   * bronze의 CDC 테이블을 처음부터 읽고 새 스냅숏을 이어 읽는 source(ENRICHOPS-R4). 워터마크 컬럼은 두지 않는다(입력은 언제나 유휴다, {@link
    * CdcWatermarks}).
    */
   static IcebergSource<RowData> cdcSource(TableLoader table, Duration monitorInterval) {
@@ -146,7 +146,7 @@ final class GoldBehaviorTopology {
    *
    * <p>재시작 때 값이 어긋나지 않는 방식(GOLD-R10): silver를 읽은 위치와 집계 상태, Iceberg 커밋이 같은 체크포인트에 묶인다. Iceberg는 키로
    * 고쳐 쓰고(upsert) 커밋한 체크포인트 번호를 스냅숏에 남겨 같은 것을 다시 커밋하지 않는다. ClickHouse 쪽은 적어도 한 번이다: 같은 행이 다시 가도 그
-   * 키에 이벤트를 가장 많이 반영한 행이 남는다(메인 레포 ADR-0009). 카테고리 테이블은 내보낸 시각이 가장 큰 행이 남는다(ENRICH-R10).
+   * 키에 이벤트를 가장 많이 반영한 행이 남는다(메인 레포 ADR-0009). 카테고리 테이블은 내보낸 시각이 가장 큰 행이 남는다(ENRICHOPS-R1).
    */
   static void build(
       DataStream<RowData> silverRows,
@@ -219,7 +219,7 @@ final class GoldBehaviorTopology {
   }
 
   /**
-   * 구간 집계를 두 단계로 잇는다(쏠림 대응, GOLD-R9, ENRICH-R11).
+   * 구간 집계를 두 단계로 잇는다(쏠림 대응, GOLD-R9, ENRICHOPS-R2).
    *
    * <p>1차는 키에 분산 번호를 붙여 묶고 부분 합을 주기마다 낸다. 2차는 원래 키로 묶어 부분 합을 더하고 바뀐 값을 내보낸다. 한 키에 이벤트가 몰려도 원시 이벤트는
    * 1차의 여러 병렬 작업으로 나뉘고, 2차는 키마다 주기에 분산 번호 수만큼의 부분 합만 받는다.

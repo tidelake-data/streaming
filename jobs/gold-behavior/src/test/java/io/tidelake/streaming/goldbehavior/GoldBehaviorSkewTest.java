@@ -93,7 +93,7 @@ class GoldBehaviorSkewTest {
   }
 
   @Test
-  @DisplayName("[ENRICH-R11] 상품 하나가 10,000건의 50%를 차지해도 결합 연산자에서 가장 많이 받은 병렬 작업의 입력은 평균의 2배 이하다")
+  @DisplayName("[ENRICHOPS-R2] 상품 하나가 10,000건의 50%를 차지해도 결합 연산자에서 가장 많이 받은 병렬 작업의 입력은 평균의 2배 이하다")
   void aHotProductDoesNotOverloadOneJoinSubtask() throws Exception {
     List<BehaviorEvent> events = new ArrayList<>();
     for (int i = 0; i < EVENTS; i++) {

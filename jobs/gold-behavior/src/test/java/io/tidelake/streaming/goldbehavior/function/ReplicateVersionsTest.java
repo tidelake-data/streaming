@@ -13,7 +13,7 @@ import org.junit.jupiter.api.Test;
 
 class ReplicateVersionsTest {
   @Test
-  @DisplayName("[ENRICH-R11] 판은 분산 번호마다 하나씩, 모든 번호로 복제된다")
+  @DisplayName("[ENRICHOPS-R2] 판은 분산 번호마다 하나씩, 모든 번호로 복제된다")
   void sendsTheVersionToEveryBucket() {
     ProductVersion version = new ProductVersion(9, 10, "A", 1000);
     List<KeyedVersion> out = new ArrayList<>();

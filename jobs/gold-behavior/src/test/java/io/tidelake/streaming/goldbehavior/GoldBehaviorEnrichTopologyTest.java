@@ -109,7 +109,7 @@ class GoldBehaviorEnrichTopologyTest {
 
   @Test
   @DisplayName(
-      "[ENRICH-R1] [ENRICH-R2] [ENRICH-R3] [ENRICH-R4] [ENRICH-R5] [ENRICH-R13] gold-behavior 잡이 이벤트와 주문에 그 시각의 상품 정보를 붙여 손으로 계산한 카테고리 행을 만든다")
+      "[ENRICH-R1] [ENRICH-R2] [ENRICH-R3] [ENRICH-R4] [ENRICH-R5] [ENRICHOPS-R4] gold-behavior 잡이 이벤트와 주문에 그 시각의 상품 정보를 붙여 손으로 계산한 카테고리 행을 만든다")
   void loadsTheCategoryTableWithHandComputedValues() throws Exception {
     List<ProductChange> products =
         List.of(
@@ -227,7 +227,7 @@ class GoldBehaviorEnrichTopologyTest {
 
   @Test
   @DisplayName(
-      "[ENRICH-R10] 상품 변경이 늦게 와 건수가 줄어든 행을 다시 보내면 ClickHouse 사본은 emitted_at이 큰 줄어든 행을 남겨 Iceberg와 같다")
+      "[ENRICHOPS-R1] 상품 변경이 늦게 와 건수가 줄어든 행을 다시 보내면 ClickHouse 사본은 emitted_at이 큰 줄어든 행을 남겨 Iceberg와 같다")
   void aDecreasedRowWinsOnClickHouseByEmittedAt() throws Exception {
     List<ProductChange> products = List.of(product("p1", "A", 1000, at(0, 0), 5));
     List<BehaviorEvent> events = new ArrayList<>();

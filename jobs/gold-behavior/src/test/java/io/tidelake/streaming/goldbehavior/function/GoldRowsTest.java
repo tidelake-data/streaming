@@ -35,7 +35,7 @@ class GoldRowsTest {
   }
 
   @Test
-  @DisplayName("[ENRICH-R1] [ENRICH-R10] 카테고리 행은 계약의 컬럼 순서대로 키, 합, 내보낸 시각을 넣는다")
+  @DisplayName("[ENRICH-R1] [ENRICHOPS-R1] 카테고리 행은 계약의 컬럼 순서대로 키, 합, 내보낸 시각을 넣는다")
   void categoryRowCarriesEveryContractColumn() throws Exception {
     List<String> columns =
         ContractTables.table(GoldSchema.CATEGORY_ACTIVITY).schema().getFields().stream()

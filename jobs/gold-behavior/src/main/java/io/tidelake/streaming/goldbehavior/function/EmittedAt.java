@@ -6,7 +6,7 @@ import org.apache.flink.api.java.tuple.Tuple3;
 import org.apache.flink.util.function.SerializableSupplier;
 
 /**
- * 내보내는 행에 내보낸 처리 시각을 찍는다(ENRICH-R10).
+ * 내보내는 행에 내보낸 처리 시각을 찍는다(ENRICHOPS-R1).
  *
  * <p>값이 줄어든 행도 나중에 낸 행이 이기도록 ClickHouse 사본이 이 시각을 버전으로 쓴다. 같은 행이 Iceberg와 ClickHouse로 가도록 내보내기 바로
  * 뒤의 한 연산자에서 찍는다. 다시 시작한 뒤 다시 낸 행은 시각이 더 커서 죽기 전에 나간 행을 이긴다.
