@@ -52,6 +52,7 @@ final class GoldBehaviorTopology {
   static final TableIdentifier ORDERS_TABLE = TableIdentifier.of("bronze", "cdc_orders");
   static final String PRODUCTS_SOURCE_UID = "gold-behavior-products-source";
   static final String ORDERS_SOURCE_UID = "gold-behavior-orders-source";
+  // 상태 없는 연산자에도 uid를 준다. HA 복원은 상태가 빈 연산자도 짝을 찾는데, 자동 uid는 흐름이 바뀌면 달라진다.
   static final String UID_PREFIX = "gold-behavior-";
   // 도착 시각 컬럼(SILVER-R9). 워터마크를 여기서 만든다.
   private static final String ARRIVAL_COLUMN = "kafka_timestamp";
@@ -154,7 +155,10 @@ final class GoldBehaviorTopology {
       Settings settings,
       Targets targets) {
     DataStream<BehaviorEvent> events =
-        silverRows.map(SilverRows.of(silverType), GoldTypes.EVENT).name("to-event");
+        silverRows
+            .map(SilverRows.of(silverType), GoldTypes.EVENT)
+            .uid(UID_PREFIX + "to-event")
+            .name("to-event");
     Limits limits = settings.limits();
     Duration window = limits.window();
 
@@ -173,7 +177,10 @@ final class GoldBehaviorTopology {
 
     DataStream<Tuple2<ProductKey, ProductSum>> products =
         windowed(
-            events.filter(ProductActivity::hasProduct).name("with-product"),
+            events
+                .filter(ProductActivity::hasProduct)
+                .uid(UID_PREFIX + "with-product")
+                .name("with-product"),
             "products",
             new Aggregation<BehaviorEvent, ProductKey, ProductSum>(
                 SaltedKey.byEventId(
@@ -252,7 +259,10 @@ final class GoldBehaviorTopology {
   static <T> void load(
       DataStream<T> values, MapFunction<T, RowData> toRow, String name, Target target) {
     DataStream<RowData> rows =
-        values.map(toRow, InternalTypeInfo.of(target.rowType())).name(name + "-rows");
+        values
+            .map(toRow, InternalTypeInfo.of(target.rowType()))
+            .uid(UID_PREFIX + name + "-rows")
+            .name(name + "-rows");
     // 키(테이블의 식별자 필드)로 고쳐 쓴다(GOLD-R6). 같은 키가 한 작업으로 가야 하므로 쓰는 병렬도는 1이다.
     FlinkSink.forRowData(rows)
         .tableLoader(target.iceberg())

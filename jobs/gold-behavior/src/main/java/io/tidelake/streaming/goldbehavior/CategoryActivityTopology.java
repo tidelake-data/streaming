@@ -59,6 +59,7 @@ final class CategoryActivityTopology {
         sums.map(
                 new EmittedAt<CategoryKey, CategorySum>(System::currentTimeMillis),
                 GoldTypes.emitted(GoldTypes.CATEGORY_KEY, GoldTypes.CATEGORY_SUM))
+            .uid(GoldBehaviorTopology.UID_PREFIX + NAME + "-emitted-at")
             .name(NAME + "-emitted-at");
     GoldBehaviorTopology.load(
         stamped, GoldRows.categories(GoldBehaviorTopology.columns(target)), NAME, target);
@@ -70,12 +71,15 @@ final class CategoryActivityTopology {
     DataStream<Fact> eventFacts =
         events
             .filter(ProductActivity::hasProduct)
+            .uid(GoldBehaviorTopology.UID_PREFIX + "enrich-with-product")
             .name("enrich-with-product")
             .map(event -> CategoryActivity.fact(event, buckets), GoldTypes.FACT)
+            .uid(GoldBehaviorTopology.UID_PREFIX + "event-facts")
             .name("event-facts");
     DataStream<Fact> orderFacts =
         cdc.orders()
             .map(CdcRows.orders(cdc.ordersType(), buckets), GoldTypes.FACT)
+            .uid(GoldBehaviorTopology.UID_PREFIX + "order-facts")
             .name("order-facts");
     return eventFacts.union(orderFacts);
   }
@@ -84,8 +88,10 @@ final class CategoryActivityTopology {
   private static DataStream<KeyedVersion> versions(GoldBehaviorTopology.Cdc cdc, int buckets) {
     return cdc.products()
         .flatMap(CdcRows.products(cdc.productsType()), GoldTypes.PRODUCT_RECORD)
+        .uid(GoldBehaviorTopology.UID_PREFIX + "product-versions")
         .name("product-versions")
         .flatMap(new ReplicateVersions(buckets), GoldTypes.KEYED_VERSION)
+        .uid(GoldBehaviorTopology.UID_PREFIX + "replicate-versions")
         .name("replicate-versions");
   }
 
